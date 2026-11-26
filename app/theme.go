@@ -359,136 +359,74 @@ var palMatchaDark = palette{
 	aKeycap:    0xFF24352C,
 }
 
-// 4A. Material 3 Expressive (Dark) — Pixel Slate-Teal (#0E171D) & Expressive Aqua Pill (#2DD4BF)
-var palMaterialDark = palette{
-	bg:          0x1D170E, // #0E171D
-	card:        0x302517, // #172530
-	border:      0x56442A, // #2A4456
-	text:        0xF1F4E6, // #E6F4F1
-	gold:        0xBFD42D, // #2DD4BF Expressive Teal
-	amber:       0xD4EA5E, // #5EEAD4
-	jade:        0xBFD42D, // #2DD4BF
-	vermilion:   0x8571FB, // #FB7185
-	muted:       0xB8A888, // #88A8B8
-	pill:        0x4A3B24, // #243B4A
-	goldDim:     0x45351E, // #1E3545
-	btnBg:       0x3E311E, // #1E313E
-	btnHover:    0x524128, // #284152
-	btnBorder:   0x6D5636, // #36566D
-	btnText:     0xF1F4E6, // #E6F4F1
-	navActiveBg: 0x3E3C13, // #133C3E
-	navActiveBd: 0xBFD42D, // #2DD4BF
+// GTA VI (Dark, Vice City night) — deep dusk purple with the official VI
+// logo sunset: hot pink #FF2D95, sunset orange #FF914D and neon cyan #22D3EE.
+var palGTA6Dark = palette{
+	bg:          0x18060D, // #0D0618
+	card:        0x2E0F1A, // #1A0F2E
+	border:      0x5C2A3D, // #3D2A5C
+	text:        0xF6F1FF, // #FFF1F6
+	gold:        0x952DFF, // #FF2D95 neon pink
+	amber:       0x4D91FF, // #FF914D sunset orange
+	jade:        0xEED322, // #22D3EE neon cyan
+	vermilion:   0x6D4DFF, // #FF4D6D
+	muted:       0xD8A9C4, // #C4A9D8
+	pill:        0x451B2A, // #2A1B45
+	goldDim:     0x4A1F2E, // #2E1F4A
+	btnBg:       0x381322, // #221338
+	btnHover:    0x4A1B2E, // #2E1B4A
+	btnBorder:   0x6E324A, // #4A326E
+	btnText:     0xF6F1FF, // #FFF1F6
+	navActiveBg: 0x40113A, // #3A1140
+	navActiveBd: 0x952DFF, // #FF2D95
 
-	aBg:        0xFF0E171D,
-	aCard:      0xFF172530,
-	aBorder:    0xFF2A4456,
-	aText:      0xFFE6F4F1,
-	aMuted:     0xFF88A8B8,
-	aAccent:    0xFF2DD4BF,
-	aSwitchOn:  0xFF2DD4BF,
-	aSwitchOff: 0xFF243B4A,
-	aKeycap:    0xFF1E313E,
+	aBg:        0xFF0D0618,
+	aCard:      0xFF1A0F2E,
+	aBorder:    0xFF3D2A5C,
+	aText:      0xFFFFF1F6,
+	aMuted:     0xFFC4A9D8,
+	aAccent:    0xFFFF2D95,
+	aSwitchOn:  0xFF22D3EE,
+	aSwitchOff: 0xFF2A1B45,
+	aKeycap:    0xFF221338,
 }
 
-// 4B. Material 3 Expressive (Light) — Pixel Mint-Teal Daylight (#E6F7F5), Tonal Aqua (#CCFBF1) & Deep Teal (#0F766E)
-var palMaterialLight = palette{
-	bg:          0xF5F7E6, // #E6F7F5
+// GTA VI (Light, Vice City daylight) — warm cream backdrop, white cards and
+// the same sunset accents deepened so they stay readable on light surfaces.
+var palGTA6Light = palette{
+	bg:          0xECF3FF, // #FFF3EC
 	card:        0xFFFFFF, // #FFFFFF
-	border:      0xD8E699, // #99E6D8
-	text:        0x282B0D, // #0D2B28
-	gold:        0x6E760F, // #0F766E Deep Teal
-	amber:       0xA6B814, // #14B8A6
-	jade:        0x88940D, // #0D9488 Teal Switch
-	vermilion:   0x481DE1, // #E11D48
-	muted:       0x666B3D, // #3D6B66
-	pill:        0xDFE8B2, // #B2E8DF
-	goldDim:     0xD8E699, // #99E6D8
-	btnBg:       0xF1FBCC, // #CCFBF1
-	btnHover:    0xE4F699, // #99F6E4
-	btnBorder:   0xC8DC80, // #80DCC8
-	btnText:     0x282B0D, // #0D2B28
-	navActiveBg: 0xF1FBCC, // #CCFBF1
-	navActiveBd: 0x6E760F, // #0F766E
-
-	aBg:        0xFFE6F7F5,
-	aCard:      0xFFFFFFFF,
-	aBorder:    0xFF99E6D8,
-	aText:      0xFF0D2B28,
-	aMuted:     0xFF3D6B66,
-	aAccent:    0xFF0F766E,
-	aSwitchOn:  0xFF0D9488,
-	aSwitchOff: 0xFFB2E8DF,
-	aKeycap:    0xFFCCFBF1,
-}
-
-// Terminal — absolute flat: Win32-like neutral grays, no brand accent, no
-// glass, no rounding. Selection states invert (black on light, white on dark)
-// like a classic dialog instead of using a colored accent.
-var palMinimalDark = palette{
-	bg:          0x202020, // #202020
-	card:        0x383838, // #383838
-	border:      0x4A4A4A, // #4A4A4A
-	text:        0xF0F0F0, // #F0F0F0
-	gold:        0xF0F0F0, // #F0F0F0 — neutral: no colored accent
-	amber:       0xF0F0F0, // #F0F0F0
-	jade:        0xF0F0F0, // #F0F0F0
-	vermilion:   0x4444EF, // #EF4444 — functional error red only
-	muted:       0xB8B8B8, // #B8B8B8 — readable on #202020 at hint size
-	pill:        0x4A4A4A, // #4A4A4A
-	goldDim:     0x404040, // #404040
-	btnBg:       0x333333, // #333333
-	btnHover:    0x3D3D3D, // #3D3D3D
-	btnBorder:   0x4A4A4A, // #4A4A4A
-	btnText:     0xF0F0F0, // #F0F0F0
-	navActiveBg: 0x383838, // #383838
-	navActiveBd: 0xF0F0F0, // #F0F0F0
-
-	aBg:        0xFF202020,
-	aCard:      0xFF383838,
-	aBorder:    0xFF4A4A4A,
-	aText:      0xFFF0F0F0,
-	aMuted:     0xFFB8B8B8,
-	aAccent:    0xFFF0F0F0,
-	aSwitchOn:  0xFFF0F0F0,
-	aSwitchOff: 0xFF4A4A4A,
-	aKeycap:    0xFF333333,
-}
-
-var palMinimalLight = palette{
-	bg:          0xF3F3F3, // #F3F3F3
-	card:        0xFFFFFF, // #FFFFFF
-	border:      0xD9D9D9, // #D9D9D9
-	text:        0x1B1B1B, // #1B1B1B
-	gold:        0x1B1B1B, // #1B1B1B — neutral: no colored accent
-	amber:       0x1B1B1B, // #1B1B1B
-	jade:        0x1B1B1B, // #1B1B1B
-	vermilion:   0x2626DC, // #DC2626 — functional error red only
-	muted:       0x6B6B6B, // #6B6B6B
-	pill:        0xD1D1D1, // #D1D1D1
-	goldDim:     0xE0E0E0, // #E0E0E0
+	border:      0xE4D9F3, // #F3D9E4
+	text:        0x2E001E, // #1E002E
+	gold:        0x9E17B5, // #B5179E
+	amber:       0x0C59E8, // #E8590C
+	jade:        0x90740E, // #0E7490
+	vermilion:   0x2626DC, // #DC2626
+	muted:       0x7A5B6B, // #6B5B7A
+	pill:        0xE8DCF0, // #F0DCE8
+	goldDim:     0xECE3F3, // #F3E3EC
 	btnBg:       0xFFFFFF, // #FFFFFF
-	btnHover:    0xF0F0F0, // #F0F0F0
-	btnBorder:   0xADADAD, // #ADADAD — Win32 button border tone
-	btnText:     0x1B1B1B, // #1B1B1B
-	navActiveBg: 0xE0E0E0, // #E0E0E0
-	navActiveBd: 0x1B1B1B, // #1B1B1B
+	btnHover:    0xFAF6FF, // #FFF6FA
+	btnBorder:   0xDDCFE8, // #E8CFDD
+	btnText:     0x2E001E, // #1E002E
+	navActiveBg: 0xF0E0FB, // #FBE0F0
+	navActiveBd: 0x9E17B5, // #B5179E
 
-	aBg:        0xFFF3F3F3,
+	aBg:        0xFFFFF3EC,
 	aCard:      0xFFFFFFFF,
-	aBorder:    0xFFD9D9D9,
-	aText:      0xFF1B1B1B,
-	aMuted:     0xFF6B6B6B,
-	aAccent:    0xFF1B1B1B,
-	aSwitchOn:  0xFF1B1B1B,
-	aSwitchOff: 0xFFD1D1D1,
-	aKeycap:    0xFFF0F0F0,
+	aBorder:    0xFFF3D9E4,
+	aText:      0xFF1E002E,
+	aMuted:     0xFF6B5B7A,
+	aAccent:    0xFFB5179E,
+	aSwitchOn:  0xFF0E7490,
+	aSwitchOff: 0xFFF0DCE8,
+	aKeycap:    0xFFFFF6FA,
 }
 
 var (
-	palIosPure      = palIosLight
-	palCyberNeon    = palCyberDark
-	palMatchaLatte  = palMatchaLight
-	palMaterialTeal = palMaterialDark
+	palIosPure     = palIosLight
+	palCyberNeon   = palCyberDark
+	palMatchaLatte = palMatchaLight
 )
 
 const (
@@ -503,8 +441,7 @@ const (
 	styleIosPure
 	styleCyberNeon
 	styleMatchaLatte
-	styleMaterialTeal
-	styleMinimal
+	styleGTA6
 )
 
 var (
@@ -562,16 +499,11 @@ func curPalette() palette {
 			return palMatchaDark
 		}
 		return palMatchaLight
-	case styleMaterialTeal:
+	case styleGTA6:
 		if dark {
-			return palMaterialDark
+			return palGTA6Dark
 		}
-		return palMaterialLight
-	case styleMinimal:
-		if dark {
-			return palMinimalDark
-		}
-		return palMinimalLight
+		return palGTA6Light
 	}
 	if dark {
 		return palDark

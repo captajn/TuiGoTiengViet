@@ -189,16 +189,6 @@ func applyWindowChrome(hwnd uintptr) {
 	)
 	pDwmSetWndAttr.Call(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, uintptr(unsafe.Pointer(&dark)), 4)
 
-	if cfg.Style == styleMinimal {
-		// Terminal: square frame, no acrylic — the flat native look.
-		corner := int32(DWMWCP_DONTROUND)
-		pDwmSetWndAttr.Call(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, uintptr(unsafe.Pointer(&corner)), 4)
-		gDwmRoundCorners = false
-		backdrop := int32(DWMSBT_NONE)
-		pDwmSetWndAttr.Call(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, uintptr(unsafe.Pointer(&backdrop)), 4)
-		return
-	}
-
 	corner := int32(DWMWCP_ROUND)
 	hr, _, _ := pDwmSetWndAttr.Call(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, uintptr(unsafe.Pointer(&corner)), 4)
 	gDwmRoundCorners = roundedCornersSupported(hr, gOSBuild)
@@ -267,6 +257,7 @@ const (
 	VK_CAPITAL  = 0x14
 	VK_ESCAPE   = 0x1B
 	VK_SPACE    = 0x20
+	VK_NUMPAD0  = 0x60
 	VK_PRIOR    = 0x21
 	VK_NEXT     = 0x22
 	VK_END      = 0x23

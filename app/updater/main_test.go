@@ -77,3 +77,24 @@ func TestUpdaterHelper(t *testing.T) {
 	}
 	main()
 }
+
+// Local builds report "<tag>-<commits>-g<sha>" from git describe. The
+// comparison must read the release part only, so a checkout ahead of the
+// newest release never offers a downgrade to that same release.
+func TestNewerReadsGitDescribeBuilds(t *testing.T) {
+	cases := []struct {
+		latest, cur string
+		want        bool
+	}{
+		{"v0.1.6", "0.1.6-17-g1c5ed8a", false},
+		{"v0.1.6", "0.1.6", false},
+		{"v0.1.7", "0.1.6-17-g1c5ed8a", true},
+		{"v0.1.6", "0.1.5", true},
+		{"v0.1.6", "0.0.0-dev", true},
+	}
+	for _, tc := range cases {
+		if got := newer(tc.latest, tc.cur); got != tc.want {
+			t.Errorf("newer(%q, %q) = %v, want %v", tc.latest, tc.cur, got, tc.want)
+		}
+	}
+}

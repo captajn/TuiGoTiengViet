@@ -68,6 +68,34 @@ func defaultConfig() config {
 
 var cfg = defaultConfig()
 
+// hotkeyVkFromChar maps a character typed into the settings key box to the
+// virtual-key code the hook sees. Only A-Z and 0-9 are accepted (the
+// documented set): the hook compares against virtual-key codes, so storing a
+// raw character code lets a different physical key hijack the hotkey — '`'
+// is 96, which is VK_NUMPAD0, so the numpad 0 stopped typing.
+func hotkeyVkFromChar(c uint16) int {
+	switch {
+	case c >= 'a' && c <= 'z':
+		return int(c - 'a' + 'A')
+	case c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		return int(c)
+	}
+	return 0
+}
+
+// sanitizeHotkey repairs a hotkey that older builds could persist: a raw
+// character code outside A-Z/0-9 (drop it — it would swallow an unrelated
+// key), or a key with no modifier held (a bare letter/digit hotkey makes
+// that key untypable everywhere, so default it to Ctrl).
+func sanitizeHotkey() {
+	if cfg.HotkeyVk != 0 {
+		cfg.HotkeyVk = hotkeyVkFromChar(uint16(cfg.HotkeyVk))
+	}
+	if cfg.HotkeyVk != 0 && cfg.HotkeyMods == 0 {
+		cfg.HotkeyMods = 1 // Ctrl
+	}
+}
+
 func tr(vi, en string) string {
 	if cfg.UILang == 1 {
 		return en

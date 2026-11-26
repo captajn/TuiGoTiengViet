@@ -287,6 +287,7 @@ func applyLoadedSettings(vals map[string]string) {
 			}
 		}
 	}
+	sanitizeHotkey()
 	if v, ok := getI("FKeys"); ok {
 		cfg.FKeys = v
 	}
@@ -301,7 +302,7 @@ func applyLoadedSettings(vals map[string]string) {
 		cfg.Style = cfg.Theme - 2
 		cfg.Theme = 0
 	}
-	if cfg.Style < 0 || cfg.Style > 6 {
+	if cfg.Style < 0 || cfg.Style > styleGTA6 {
 		cfg.Style = 0
 	}
 	if cfg.Theme < 0 || cfg.Theme > 2 {

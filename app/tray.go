@@ -151,9 +151,9 @@ func showTrayMenu() {
 	o := gEngine.GetOptions()
 
 	appendMenu(menu, MF_STRING|checked(effectiveViet()), idmToggle, tr("Gõ tiếng Việt\tAlt+Z", "Vietnamese Input\tAlt+Z"))
+	appendMenu(imMenu, MF_STRING|checked(gIM == ImVni), idmVni, "VNI")
 	appendMenu(imMenu, MF_STRING|checked(gIM == ImTelex), idmTelex, "Telex")
 	appendMenu(imMenu, MF_STRING|checked(gIM == ImTelexSimple), idmTelexSimple, "Simple Telex")
-	appendMenu(imMenu, MF_STRING|checked(gIM == ImVni), idmVni, "VNI")
 	appendMenu(imMenu, MF_STRING|checked(gIM == ImViqr), idmViqr, "VIQR")
 	appendMenu(menu, MF_STRING|MF_POPUP, imMenu, tr("Kiểu gõ", "Input Method"))
 	appendMenu(menu, MF_SEPARATOR, 0, "")

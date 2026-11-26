@@ -35,10 +35,8 @@ func TestTrayIconHandles(t *testing.T) {
 		{"cyber_light", palCyberLight},
 		{"matcha_light", palMatchaLight},
 		{"matcha_dark", palMatchaDark},
-		{"material_dark", palMaterialDark},
-		{"material_light", palMaterialLight},
-		{"minimal_dark", palMinimalDark},
-		{"minimal_light", palMinimalLight},
+		{"gta6_dark", palGTA6Dark},
+		{"gta6_light", palGTA6Light},
 	} {
 		for _, size := range []int{16, 20, 24, 32, 48} {
 			for _, on := range []bool{true, false} {
@@ -371,8 +369,8 @@ func TestSidebarHoverPerformanceAndHitTest(t *testing.T) {
 		return time.Since(start) / time.Duration(steps)
 	}
 
-	// Heaviest visual path first (Jade dark glass), then the flat Terminal
-	// mode — both must stay under the same dirty-rect repaint budget.
+	// Heaviest visual path first (Jade dark glass), then GTA VI's neon glow
+	// path — both must stay under the same dirty-rect repaint budget.
 	cfg.Theme, cfg.Style = themeDark, styleJade
 	applyTheme()
 	if avg := sweep(); avg > 5*time.Millisecond {
@@ -381,19 +379,19 @@ func TestSidebarHoverPerformanceAndHitTest(t *testing.T) {
 		t.Logf("jade dark hover repaint: avg %v/step", avg)
 	}
 
-	cfg.Theme, cfg.Style = themeDark, styleMinimal
+	cfg.Theme, cfg.Style = themeDark, styleGTA6
 	applyTheme()
 	if avg := sweep(); avg > 5*time.Millisecond {
-		t.Fatalf("minimal sidebar hover repaint too slow: avg %v/step (want < 5ms)", avg)
+		t.Fatalf("gta6 sidebar hover repaint too slow: avg %v/step (want < 5ms)", avg)
 	} else {
-		t.Logf("minimal dark hover repaint: avg %v/step", avg)
+		t.Logf("gta6 dark hover repaint: avg %v/step", avg)
 	}
 }
 
-// Terminal is a flat, neutral, square-cornered style: its palettes carry no
-// jade brand tokens, applyTheme plumbs them into the GDI+ globals, radii
-// collapse to zero and selected cards take the solid-accent code path.
-func TestMinimalStyleFlat(t *testing.T) {
+// GTA VI is a neon sunset style: its palettes carry the official VI logo
+// gradient (hot pink, sunset orange, neon cyan), applyTheme plumbs those
+// tokens into the GDI+ globals, and the accent must never fall back to jade.
+func TestGTA6Palette(t *testing.T) {
 	oldCfg := cfg
 	defer func() {
 		cfg = oldCfg
@@ -405,35 +403,21 @@ func TestMinimalStyleFlat(t *testing.T) {
 		theme int
 		pal   palette
 	}{
-		{"light", themeLight, palMinimalLight},
-		{"dark", themeDark, palMinimalDark},
+		{"light", themeLight, palGTA6Light},
+		{"dark", themeDark, palGTA6Dark},
 	} {
-		cfg.Theme, cfg.Style = tc.theme, styleMinimal
+		cfg.Theme, cfg.Style = tc.theme, styleGTA6
 		applyTheme()
 		if got := curPalette(); got != tc.pal {
-			t.Fatalf("%s: curPalette() did not return the minimal palette", tc.name)
+			t.Fatalf("%s: curPalette() did not return the GTA6 palette", tc.name)
 		}
 		if argbAccent != tc.pal.aAccent || argbSwitchOn != tc.pal.aSwitchOn {
-			t.Fatalf("%s: applyTheme did not plumb minimal tokens: accent %#x switch %#x",
+			t.Fatalf("%s: applyTheme did not plumb GTA6 tokens: accent %#x switch %#x",
 				tc.name, argbAccent, argbSwitchOn)
 		}
-		for _, rgb := range []uint32{tc.pal.aAccent & 0x00FFFFFF, tc.pal.aSwitchOn & 0x00FFFFFF} {
-			if rgb == 0x197F64 || rgb == 0x3ED3B8 {
-				t.Fatalf("%s: minimal accent token is jade %#x — the style must stay neutral", tc.name, rgb)
-			}
+		if tc.pal.aAccent == 0xFF3ED3B8 || tc.pal.aAccent == 0xFF197F64 {
+			t.Fatalf("%s: GTA6 accent is jade %#x — it must be the sunset pink", tc.name, tc.pal.aAccent)
 		}
-	}
-
-	cfg.Theme, cfg.Style = themeDark, styleMinimal
-	if r := styleRadius(float32(dp(8))); r != 0 {
-		t.Fatalf("styleRadius under minimal = %v, want 0", r)
-	}
-	if !solidAccentSelected() {
-		t.Fatal("minimal selected cards must use the solid-accent path")
-	}
-	cfg.Style = styleJade
-	if r := styleRadius(8.0); r != 8.0 {
-		t.Fatalf("styleRadius(8) under jade = %v, want 8", r)
 	}
 }
 
@@ -513,8 +497,8 @@ func TestUILangAndMiniHudAndWin10Corners(t *testing.T) {
 
 // Steady-state memory guard: repeated paint cycles (full static rebuilds +
 // dirty-rect fast paths) must not grow the process — neither the Win32 GDI
-// handle count nor the Go heap beyond GC headroom. Covers a carded style and
-// Terminal so neither rendering path can regress into a slow leak.
+// handle count nor the Go heap beyond GC headroom. Covers the glass and the
+// neon-glow rendering paths so neither can regress into a slow leak.
 func TestPaintCycleMemoryStability(t *testing.T) {
 	oldDpi, oldRailW := gDpi, railW
 	oldActive, oldHovered := gActiveTab, gHoveredTab
@@ -568,7 +552,7 @@ func TestPaintCycleMemoryStability(t *testing.T) {
 		style int
 	}{
 		{"jade", styleJade},
-		{"terminal", styleMinimal},
+		{"gta6", styleGTA6},
 	} {
 		cfg.Theme, cfg.Style = themeDark, tc.style
 		applyTheme()

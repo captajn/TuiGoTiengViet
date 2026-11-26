@@ -331,15 +331,6 @@ func (g *Gfx) DrawGlassCard(x, y, w, h, radius float32, isDark bool, hover bool)
 	g.DrawGlassCardExt(x, y, w, h, radius, isDark, hover, false)
 }
 
-// styleRadius flattens corner radii to zero for the Terminal style; every
-// other style keeps the caller's radius.
-func styleRadius(r float32) float32 {
-	if cfg.Style == styleMinimal {
-		return 0
-	}
-	return r
-}
-
 // DrawGlassCardExt renders an advanced liquid glass surface with optional active accent glow.
 func (g *Gfx) DrawGlassCardExt(x, y, w, h, radius float32, isDark bool, hover, active bool) {
 	if g == nil || g.native == 0 || w <= 0 || h <= 0 {
@@ -356,19 +347,18 @@ func (g *Gfx) DrawGlassCardExt(x, y, w, h, radius float32, isDark bool, hover, a
 		if radius >= 8 && radius < 13 {
 			radius = 13
 		}
-	case styleMaterialTeal:
-		if radius >= 8 && radius < 15 {
-			radius = 15
-		}
-	case styleMinimal:
-		radius = 0
 	}
 
-	// 1. Ambient soft drop shadow or outer neon halo (Cơ bản/Terminal stay flat)
-	if h > 8 && w > 8 && cfg.Style != styleBasic && cfg.Style != styleMinimal {
-		if cfg.Style == styleCyberNeon {
+	// 1. Ambient soft drop shadow or outer neon halo (Cơ bản stays flat)
+	if h > 8 && w > 8 && cfg.Style != styleBasic {
+		if cfg.Style == styleCyberNeon || cfg.Style == styleGTA6 {
 			glowCol := uint32(0x00F2FE)
-			if !isDark {
+			if cfg.Style == styleGTA6 {
+				glowCol = 0xFF2D95
+				if !isDark {
+					glowCol = 0xB5179E
+				}
+			} else if !isDark {
 				glowCol = 0x0284C7
 			}
 			if active {
@@ -391,8 +381,8 @@ func (g *Gfx) DrawGlassCardExt(x, y, w, h, radius float32, isDark bool, hover, a
 	var borderW float32 = 1.1
 
 	switch cfg.Style {
-	case styleBasic, styleMinimal:
-		// Cơ bản/Terminal: opaque flat card, solid accent fill when selected —
+	case styleBasic:
+		// Cơ bản: opaque flat card, solid accent fill when selected —
 		// no glass translucency or tinted wash (hard to read on light gray).
 		bgTop = HexAlphaARGB(0xFF, argbCard&0x00FFFFFF)
 		bgBottom = bgTop
@@ -523,41 +513,41 @@ func (g *Gfx) DrawGlassCardExt(x, y, w, h, radius float32, isDark bool, hover, a
 			}
 		}
 
-	case styleMaterialTeal:
+	case styleGTA6:
 		if isDark {
-			// Material 3 Expressive Dark: Tonal Slate-Teal container with expressive aqua border
-			bgTop = HexAlphaARGB(0xE6, 0x1B2D3A)
-			bgBottom = HexAlphaARGB(0xF0, 0x13202A)
-			border = HexAlphaARGB(0x78, 0x2DD4BF)
-			sheen = HexAlphaARGB(0x60, 0x99F6E4)
+			// Vice City night: deep plum glass with a pink sunset rim.
+			bgTop = HexAlphaARGB(0xE8, 0x241238)
+			bgBottom = HexAlphaARGB(0xF2, 0x160A24)
+			border = HexAlphaARGB(0x78, 0xFF2D95)
+			sheen = HexAlphaARGB(0x55, 0xFFD1E8)
 			borderW = 1.2
 			if active {
-				bgTop = HexAlphaARGB(0x45, 0x2DD4BF)
-				bgBottom = HexAlphaARGB(0x25, 0x14B8A6)
-				border = HexAlphaARGB(0xF5, 0x2DD4BF)
-				sheen = HexAlphaARGB(0x90, 0xFFFFFF)
-				borderW = 1.5
+				bgTop = HexAlphaARGB(0x45, 0xFF2D95)
+				bgBottom = HexAlphaARGB(0x28, 0xFF914D)
+				border = HexAlphaARGB(0xFF, 0xFF2D95)
+				sheen = HexAlphaARGB(0x80, 0xFFE3F0)
+				borderW = 1.6
 			} else if hover {
-				bgTop = HexAlphaARGB(0xF0, 0x233A4A)
-				bgBottom = HexAlphaARGB(0xF5, 0x182936)
-				border = HexAlphaARGB(0xB0, 0x2DD4BF)
+				bgTop = HexAlphaARGB(0xF0, 0x2E1747)
+				bgBottom = HexAlphaARGB(0xF5, 0x1C0D2E)
+				border = HexAlphaARGB(0xC0, 0xFF5AAE)
 			}
 		} else {
-			// Material 3 Expressive Light: Crisp white/aqua tonal surface with deep teal rim
-			bgTop = HexAlphaARGB(0xFF, 0xFFFFFF)
-			bgBottom = HexAlphaARGB(0xF6, 0xF0FDFA)
-			border = HexAlphaARGB(0xC5, 0x5EEAD4)
+			// Vice City daylight: warm white card with a magenta rim.
+			bgTop = HexAlphaARGB(0xFC, 0xFFFFFF)
+			bgBottom = HexAlphaARGB(0xF6, 0xFFF1F6)
+			border = HexAlphaARGB(0xB8, 0xF3D9E4)
 			sheen = HexAlphaARGB(0xFF, 0xFFFFFF)
 			borderW = 1.2
 			if active {
-				bgTop = HexAlphaARGB(0x75, 0xCCFBF1)
-				bgBottom = HexAlphaARGB(0x50, 0x99F6E4)
-				border = HexAlphaARGB(0xF0, 0x0D9488)
+				bgTop = HexAlphaARGB(0x38, 0xB5179E)
+				bgBottom = HexAlphaARGB(0x22, 0xE8590C)
+				border = HexAlphaARGB(0xE8, 0xB5179E)
 				borderW = 1.5
 			} else if hover {
 				bgTop = HexAlphaARGB(0xFF, 0xFFFFFF)
-				bgBottom = HexAlphaARGB(0xFA, 0xCCFBF1)
-				border = HexAlphaARGB(0xE0, 0x14B8A6)
+				bgBottom = HexAlphaARGB(0xFA, 0xFFF6FA)
+				border = HexAlphaARGB(0xD0, 0xD946A8)
 			}
 		}
 
@@ -612,10 +602,8 @@ func (g *Gfx) DrawGlassPill(x, y, w, h, radius float32, isDark, active, hover bo
 		return
 	}
 
-	if cfg.Style == styleBasic || cfg.Style == styleMinimal {
-		// Cơ bản/Terminal: flat opaque pill — solid accent only for the active
-		// nav tab; Terminal also squares the corners via styleRadius.
-		radius = styleRadius(radius)
+	if cfg.Style == styleBasic {
+		// Cơ bản: flat opaque pill — solid accent only for the active nav tab.
 		fill := argbKeycap
 		border := argbBorder
 		if active {
@@ -630,9 +618,7 @@ func (g *Gfx) DrawGlassPill(x, y, w, h, radius float32, isDark, active, hover bo
 		return
 	}
 
-	if cfg.Style == styleMaterialTeal && radius >= 6 {
-		radius = h / 2.0 // Material 3 Expressive full-capsule pill
-	} else if cfg.Style == styleCyberNeon && radius > 6 {
+	if cfg.Style == styleCyberNeon && radius > 6 {
 		radius = 6
 	}
 
@@ -701,11 +687,25 @@ func (g *Gfx) FillAtmosphericGlassBg(w, h float32, isDark bool) {
 
 	var colTop, colBottom, glow1, glow2 uint32
 	switch cfg.Style {
-	case styleBasic, styleMinimal:
-		// Cơ bản/Terminal: flat solid background, no gradient, no ambient blooms.
+	case styleBasic:
+		// Cơ bản: flat solid background, no gradient, no ambient blooms.
 		colTop = HexAlphaARGB(0xFF, argbBg&0x00FFFFFF)
 		colBottom = colTop
 		glow1, glow2 = 0, 0
+	case styleGTA6:
+		// Vice City dusk: pink sunset bloom top-right, cyan city glow
+		// bottom-left — the official VI logo gradient as ambience.
+		if isDark {
+			colTop = HexARGB(0x140A20)
+			colBottom = HexARGB(0x0A0412)
+			glow1 = HexAlphaARGB(0x1E, 0xFF2D95)
+			glow2 = HexAlphaARGB(0x16, 0x22D3EE)
+		} else {
+			colTop = HexARGB(0xFFF6EE)
+			colBottom = HexARGB(0xFDE9F1)
+			glow1 = HexAlphaARGB(0x22, 0xFF7AA8)
+			glow2 = HexAlphaARGB(0x18, 0xFFB07A)
+		}
 	case styleIosPure:
 		if isDark {
 			colTop = HexARGB(0x000000)
@@ -741,18 +741,6 @@ func (g *Gfx) FillAtmosphericGlassBg(w, h float32, isDark bool) {
 			colBottom = HexARGB(0xE6D8C6)
 			glow1 = HexAlphaARGB(0x28, 0xA8D5BA)
 			glow2 = HexAlphaARGB(0x22, 0xF7C59F)
-		}
-	case styleMaterialTeal:
-		if isDark {
-			colTop = HexARGB(0x111E26)
-			colBottom = HexARGB(0x091116)
-			glow1 = HexAlphaARGB(0x18, 0x2DD4BF)
-			glow2 = HexAlphaARGB(0x12, 0x38BDF8)
-		} else {
-			colTop = HexARGB(0xE8F8F5)
-			colBottom = HexARGB(0xD0F2EC)
-			glow1 = HexAlphaARGB(0x26, 0x5EEAD4)
-			glow2 = HexAlphaARGB(0x1A, 0x2DD4BF)
 		}
 	default:
 		if isDark {

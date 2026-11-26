@@ -193,7 +193,11 @@ func handleKeyDown(p *kbdLLHookStruct) bool {
 
 	// toggle hotkey: configured modifiers + key. One toggle per press —
 	// the auto-repeat stream while held must not toggle back and forth.
-	if cfg.HotkeyVk != 0 && vk == uint32(cfg.HotkeyVk) && modsMatch(cfg.HotkeyMods) {
+	// A key without any modifier is refused: it would swallow that key
+	// everywhere (a bare Z hotkey makes "z" untypable). The settings UI and
+	// load path also enforce this, so an old ini can't lock a key either.
+	if cfg.HotkeyVk != 0 && cfg.HotkeyMods != 0 &&
+		vk == uint32(cfg.HotkeyVk) && modsMatch(cfg.HotkeyMods) {
 		if !gHotkeyDown {
 			gHotkeyDown = true
 			if flipVietKey() {

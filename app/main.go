@@ -16,9 +16,11 @@ import (
 var gHwnd uintptr
 var gMsgTaskbarCreated uint32 // broadcast when Explorer (re)creates the taskbar
 
-// appVersion is injected at release time via -ldflags "-X main.appVersion=…";
-// local builds keep this default.
-var appVersion = "0.0.9"
+// appVersion is injected via -ldflags "-X main.appVersion=…": release
+// workflows pass the tag, build.bat passes the nearest tag plus commits.
+// This default only covers a raw "go build" and must never look like a
+// shipped release, or the updater offers a bogus downgrade/upgrade.
+var appVersion = "0.0.0-dev"
 
 func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 	defer func() { _ = recover() }()

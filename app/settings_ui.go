@@ -122,6 +122,9 @@ var (
 	gHoveredTab   = -1
 	gCaptionHover = -1
 	gCaptionDown  = -1
+	// set while restoring the hotkey box text, so the EN_CHANGE caused by
+	// that write doesn't re-enter the handler
+	gHotkeyBoxFixing bool
 
 	fontNormal  uintptr
 	fontBold    uintptr
@@ -218,9 +221,8 @@ const (
 	cThemeIosPure
 	cThemeCyberNeon
 	cThemeMatchaLatte
-	cThemeMaterialTeal
 	cThemeBasic
-	cThemeMinimal
+	cThemeGTA6
 	cTrayV
 	cTrayVBg
 	cTrayE
@@ -231,7 +233,7 @@ const (
 	cAccentReset
 )
 
-var imList = []int{ImTelex, ImTelexSimple, ImVni, ImViqr, ImTelexVni, ImMsVi, ImUsrKeymap}
+var imList = []int{ImVni, ImTelex, ImTelexSimple, ImViqr, ImTelexVni, ImMsVi, ImUsrKeymap}
 
 type ctlDef struct {
 	id         int
@@ -272,10 +274,6 @@ func addLabel(text string) int {
 }
 
 func addSection(text string) int {
-	if cfg.Style == styleMinimal {
-		// Terminal: box-drawing dash prefix anchors the heading like a TUI.
-		text = "── " + text
-	}
 	id := statID()
 	h := mkCtl(gbH, ctlDef{id, "STATIC", 0x0080, text, 0, 0, 10, 10})
 	pSendMessage.Call(h, WM_SETFONT, fontSection, 1)
@@ -476,7 +474,7 @@ func updateSettingsRegion(hwnd uintptr) {
 }
 
 func settingsHasRoundCorners() bool {
-	if !gDwmRoundCorners || cfg.Style == styleMinimal {
+	if !gDwmRoundCorners {
 		return false
 	}
 	if gSettingsHwnd != 0 {
@@ -494,25 +492,14 @@ func drawTopHeaderBase(dc uintptr, winW int32) {
 		if settingsHasRoundCorners() {
 			topR = float32(dp(8))
 		}
-		if cfg.Style == styleMinimal {
-			// Terminal: flat header — solid hairline separator, no specular gradient.
-			gfx.DrawLine(0, float32(dp(44)), float32(winW), float32(dp(44)), HexAlphaARGB(0xFF, argbBorder&0x00FFFFFF), 1.0)
-		} else {
-			// Subtle translucent specular bar along top edge
-			gfx.FillRoundedRectGradient(0, 0, float32(winW), float32(dp(44)), topR, HexAlphaARGB(0x18, 0xFFFFFF), HexAlphaARGB(0x04, 0xFFFFFF))
-			gfx.DrawLine(0, float32(dp(44)), float32(winW), float32(dp(44)), HexAlphaARGB(0x18, 0xFFFFFF), 1.0)
-		}
-		// Terminal: no keycap brand mark — plain text title from the left edge.
-		if cfg.Style != styleMinimal {
-			drawMinimalBrandMark(gfx, float32(dp(16)), float32(dp(6)), float32(dp(32)))
-		}
+		// Subtle translucent specular bar along top edge
+		gfx.FillRoundedRectGradient(0, 0, float32(winW), float32(dp(44)), topR, HexAlphaARGB(0x18, 0xFFFFFF), HexAlphaARGB(0x04, 0xFFFFFF))
+		gfx.DrawLine(0, float32(dp(44)), float32(winW), float32(dp(44)), HexAlphaARGB(0x18, 0xFFFFFF), 1.0)
+		drawMinimalBrandMark(gfx, float32(dp(16)), float32(dp(6)), float32(dp(32)))
 		gfx.Destroy()
 	}
 
 	titleX := dp(60)
-	if cfg.Style == styleMinimal {
-		titleX = dp(16)
-	}
 	pSetBkMode.Call(dc, TRANSPARENT)
 	pSetTextColor.Call(dc, colText)
 	oldF, _, _ := pSelectObject.Call(dc, fontTitle)
@@ -571,13 +558,13 @@ func drawNavClipped(dc uintptr, clip rect) {
 		if active {
 			if gfx != nil {
 				gfx.DrawGlassPill(x, y, w, h, radius, dark, true, false)
-				// Left indicator bar in active style accent; on a solid-accent
-				// pill (Cơ bản/Terminal) flip it to the on-accent ink.
+				// Left indicator bar in active style accent; on the Cơ bản
+				// solid-accent pill flip it to the on-accent ink.
 				barCol := argbAccent
 				if solidAccentSelected() {
 					barCol = accentOnArgb()
 				}
-				gfx.FillRoundedRect(x+float32(dp(3)), y+float32(dp(9)), float32(dp(4)), h-float32(dp(18)), styleRadius(2.0), barCol)
+				gfx.FillRoundedRect(x+float32(dp(3)), y+float32(dp(9)), float32(dp(4)), h-float32(dp(18)), 2.0, barCol)
 			}
 		} else if hover {
 			if gfx != nil {
@@ -585,161 +572,120 @@ func drawNavClipped(dc uintptr, clip rect) {
 			}
 		}
 
-		// Terminal drops the icon badges entirely — text-only menu rows like a
-		// console UI. Every other style draws the squircle badge (28x28dp).
-		if cfg.Style != styleMinimal {
-			bx := float32(r.left + dp(11))
-			by := float32(r.top+(r.bottom-r.top)/2) - float32(dp(14))
-			bsz := float32(dp(28))
-			br := float32(dp(7))
-			iconCol := argbMuted
-			if active {
-				iconCol = argbAccent
-			}
+		// Squircle icon badge (28x28dp).
+		bx := float32(r.left + dp(11))
+		by := float32(r.top+(r.bottom-r.top)/2) - float32(dp(14))
+		bsz := float32(dp(28))
+		br := float32(dp(7))
+		iconCol := argbMuted
+		if active {
+			iconCol = argbAccent
+		}
 
-			if gfx != nil {
-				switch cfg.Style {
-				case styleIosPure:
-					// Apple iOS 18 Settings colorful filled squircles
-					bCol := iosBadgeCols[i%len(iosBadgeCols)]
-					if !active && !hover {
-						bCol = HexAlphaARGB(0xD8, bCol&0x00FFFFFF)
+		if gfx != nil {
+			switch cfg.Style {
+			case styleIosPure:
+				// Apple iOS 18 Settings colorful filled squircles
+				bCol := iosBadgeCols[i%len(iosBadgeCols)]
+				if !active && !hover {
+					bCol = HexAlphaARGB(0xD8, bCol&0x00FFFFFF)
+				}
+				gfx.FillRoundedRect(bx, by, bsz, bsz, br, bCol)
+				gfx.DrawRoundedRect(bx, by, bsz, bsz, br, HexAlphaARGB(0x45, 0xFFFFFF), 1.0)
+				iconCol = 0xFFFFFFFF
+
+			case styleCyberNeon:
+				// Cyber Neon glowing frame badge
+				br = float32(dp(6))
+				fillCol := uint32(0xFF0B111E)
+				rimCol := uint32(0xFF0EA5E9)
+				if !dark {
+					fillCol = 0xFFE0F2FE
+					rimCol = 0xFF0284C7
+				}
+				if active {
+					if dark {
+						fillCol = 0xFF082F49
+						rimCol = 0xFF00F2FE
+						iconCol = 0xFF00F2FE
+					} else {
+						fillCol = 0xFF0284C7
+						rimCol = 0xFF0369A1
+						iconCol = 0xFFFFFFFF
 					}
-					gfx.FillRoundedRect(bx, by, bsz, bsz, br, bCol)
-					gfx.DrawRoundedRect(bx, by, bsz, bsz, br, HexAlphaARGB(0x45, 0xFFFFFF), 1.0)
-					iconCol = 0xFFFFFFFF
+				} else if dark {
+					iconCol = 0xFF38BDF8
+				} else {
+					iconCol = 0xFF0284C7
+				}
+				gfx.FillRoundedRect(bx, by, bsz, bsz, br, fillCol)
+				gfx.DrawRoundedRect(bx, by, bsz, bsz, br, rimCol, 1.2)
 
-				case styleCyberNeon:
-					// Cyber Neon glowing frame badge
+			case styleMatchaLatte:
+				// Warm Matcha / Peach / Caramel soft squircle badge
+				br = float32(dp(9))
+				if dark {
+					if active {
+						gfx.FillRoundedRect(bx, by, bsz, bsz, br, 0xFF40916C)
+						iconCol = 0xFFF4ECE1
+					} else {
+						gfx.FillRoundedRect(bx, by, bsz, bsz, br, 0xFF24352C)
+						gfx.DrawRoundedRect(bx, by, bsz, bsz, br, 0xFF385446, 1.0)
+						iconCol = 0xFF74C69D
+					}
+				} else {
+					if active {
+						gfx.FillRoundedRect(bx, by, bsz, bsz, br, 0xFF2D6A4F)
+						iconCol = 0xFFFFFDF9
+					} else {
+						gfx.FillRoundedRect(bx, by, bsz, bsz, br, matchaLightCols[i%len(matchaLightCols)])
+						gfx.DrawRoundedRect(bx, by, bsz, bsz, br, 0xFFD5C3AE, 1.0)
+						iconCol = 0xFF3D2E24
+					}
+				}
+
+			default:
+				if cfg.Style == styleBasic {
+					// Cơ bản: flat badge — solid accent when active, card tint otherwise
 					br = float32(dp(6))
-					fillCol := uint32(0xFF0B111E)
-					rimCol := uint32(0xFF0EA5E9)
-					if !dark {
-						fillCol = 0xFFE0F2FE
-						rimCol = 0xFF0284C7
-					}
 					if active {
-						if dark {
-							fillCol = 0xFF082F49
-							rimCol = 0xFF00F2FE
-							iconCol = 0xFF00F2FE
-						} else {
-							fillCol = 0xFF0284C7
-							rimCol = 0xFF0369A1
-							iconCol = 0xFFFFFFFF
-						}
-					} else if dark {
-						iconCol = 0xFF38BDF8
-					} else {
-						iconCol = 0xFF0284C7
-					}
-					gfx.FillRoundedRect(bx, by, bsz, bsz, br, fillCol)
-					gfx.DrawRoundedRect(bx, by, bsz, bsz, br, rimCol, 1.2)
-
-				case styleMatchaLatte:
-					// Warm Matcha / Peach / Caramel soft squircle badge
-					br = float32(dp(9))
-					if dark {
-						if active {
-							gfx.FillRoundedRect(bx, by, bsz, bsz, br, 0xFF40916C)
-							iconCol = 0xFFF4ECE1
-						} else {
-							gfx.FillRoundedRect(bx, by, bsz, bsz, br, 0xFF24352C)
-							gfx.DrawRoundedRect(bx, by, bsz, bsz, br, 0xFF385446, 1.0)
-							iconCol = 0xFF74C69D
-						}
-					} else {
-						if active {
-							gfx.FillRoundedRect(bx, by, bsz, bsz, br, 0xFF2D6A4F)
-							iconCol = 0xFFFFFDF9
-						} else {
-							gfx.FillRoundedRect(bx, by, bsz, bsz, br, matchaLightCols[i%len(matchaLightCols)])
-							gfx.DrawRoundedRect(bx, by, bsz, bsz, br, 0xFFD5C3AE, 1.0)
-							iconCol = 0xFF3D2E24
-						}
-					}
-
-				case styleMaterialTeal:
-					// Material 3 Expressive circular/capsule tonal container
-					br = bsz / 2.0
-					if dark {
-						if active {
-							gfx.FillRoundedRect(bx, by, bsz, bsz, br, 0xFF2DD4BF)
-							iconCol = 0xFF0E171D
-						} else {
-							gfx.FillRoundedRect(bx, by, bsz, bsz, br, 0xFF1E3545)
-							iconCol = 0xFF5EEAD4
-						}
-					} else {
-						if active {
-							gfx.FillRoundedRect(bx, by, bsz, bsz, br, 0xFF0D9488)
-							iconCol = 0xFFFFFFFF
-						} else {
-							gfx.FillRoundedRect(bx, by, bsz, bsz, br, 0xFFCCFBF1)
-							iconCol = 0xFF0F766E
-						}
-					}
-
-				case styleMinimal:
-					// Terminal: flat square badge — neutral fill, no tint.
-					br = 0
-					if active {
-						gfx.FillRoundedRect(bx, by, bsz, bsz, br, argbSwitchOn)
+						gfx.FillRoundedRect(bx, by, bsz, bsz, br, argbAccent)
 						iconCol = accentOnArgb()
 					} else {
-						gfx.FillRoundedRect(bx, by, bsz, bsz, br, argbCard)
+						gfx.FillRoundedRect(bx, by, bsz, bsz, br, argbKeycap)
 						gfx.DrawRoundedRect(bx, by, bsz, bsz, br, argbBorder, 1.0)
 						iconCol = argbMuted
 					}
-
-				default:
-					if cfg.Style == styleBasic {
-						// Cơ bản: flat badge — solid accent when active, card tint otherwise
-						br = float32(dp(6))
-						if active {
-							gfx.FillRoundedRect(bx, by, bsz, bsz, br, argbAccent)
-							iconCol = accentOnArgb()
-						} else {
-							gfx.FillRoundedRect(bx, by, bsz, bsz, br, argbKeycap)
-							gfx.DrawRoundedRect(bx, by, bsz, bsz, br, argbBorder, 1.0)
-							iconCol = argbMuted
-						}
-						break
-					}
-					// Default Ngọc Bích Liquid Glass squircle
-					if active {
-						gfx.FillRoundedRectGradient(bx, by, bsz, bsz, br, argbAccent, HexAlphaARGB(0xD8, argbSwitchOn&0x00FFFFFF))
-						if dark {
-							iconCol = 0xFF0F1115
-						} else {
-							iconCol = 0xFFFFFFFF
-						}
+					break
+				}
+				// Default Ngọc Bích Liquid Glass squircle
+				if active {
+					gfx.FillRoundedRectGradient(bx, by, bsz, bsz, br, argbAccent, HexAlphaARGB(0xD8, argbSwitchOn&0x00FFFFFF))
+					if dark {
+						iconCol = 0xFF0F1115
 					} else {
-						bgTint := HexAlphaARGB(0x18, argbAccent&0x00FFFFFF)
-						gfx.FillRoundedRect(bx, by, bsz, bsz, br, bgTint)
-						gfx.DrawRoundedRect(bx, by, bsz, bsz, br, HexAlphaARGB(0x40, argbAccent&0x00FFFFFF), 1.0)
+						iconCol = 0xFFFFFFFF
 					}
+				} else {
+					bgTint := HexAlphaARGB(0x18, argbAccent&0x00FFFFFF)
+					gfx.FillRoundedRect(bx, by, bsz, bsz, br, bgTint)
+					gfx.DrawRoundedRect(bx, by, bsz, bsz, br, HexAlphaARGB(0x40, argbAccent&0x00FFFFFF), 1.0)
 				}
-
-				// Icon kind is positional (3=sliders, 4=gear); sidebar order now
-				// puts System (gear) at index 3 and Appearance (sliders) at 4.
-				iconKind := i
-				switch i {
-				case 3:
-					iconKind = 4
-				case 4:
-					iconKind = 3
-				}
-				drawSmoothVectorIcon(gfx, bx+bsz/2.0, by+bsz/2.0, float32(dp(15)), iconKind, iconCol)
 			}
+
+			// Icon kind is positional (3=sliders, 4=gear); sidebar order now
+			// puts System (gear) at index 3 and Appearance (sliders) at 4.
+			iconKind := i
+			switch i {
+			case 3:
+				iconKind = 4
+			case 4:
+				iconKind = 3
+			}
+			drawSmoothVectorIcon(gfx, bx+bsz/2.0, by+bsz/2.0, float32(dp(15)), iconKind, iconCol)
 		}
 
-		// Terminal rows are text-only: text starts near the pill edge instead
-		// of clearing the icon badge column.
 		textX := r.left + dp(46)
-		if cfg.Style == styleMinimal {
-			textX = r.left + dp(14)
-		}
 		pSetBkMode.Call(dc, TRANSPARENT)
 		titleColor := colText
 		descColor := colMuted
@@ -771,12 +717,7 @@ func drawNavClipped(dc uintptr, clip rect) {
 
 // drawTitleBlock renders the shared tab header with a consistent type hierarchy.
 func drawTitleBlock(dc uintptr, cx, cw int32, title, desc string) {
-	// Terminal aligns the title with the card content margin (cx+16); every
-	// other style aligns with the card frame (cx).
 	tx := cx
-	if cfg.Style == styleMinimal {
-		tx = cx + dp(16)
-	}
 	pSetBkMode.Call(dc, TRANSPARENT)
 	pSetTextColor.Call(dc, colText)
 	oldF, _, _ := pSelectObject.Call(dc, fontTitle)
@@ -796,9 +737,6 @@ func drawTitleBlock(dc uintptr, cx, cw int32, title, desc string) {
 }
 
 func drawSettingsCard(dc uintptr, r rect) {
-	if cfg.Style == styleMinimal {
-		return // Terminal: no card panels — controls sit straight on the bg
-	}
 	gfx := NewGfx(dc)
 	if gfx == nil {
 		return
@@ -817,17 +755,13 @@ func drawSettingsTab(dc uintptr, tab int, cx, ct, cw int32) {
 		drawSettingsCard(dc, rect{cx, ct, cx + cw, ct + dp(180)})
 		drawSettingsCard(dc, rect{cx, ct + dp(192), cx + cw, ct + dp(388)})
 		// The native EDIT has no border; this frame gives it the same shape and
-		// tint as the selected modifier keys. Terminal uses a plain 1px frame.
+		// tint as the selected modifier keys.
 		field := rect{cx + dp(70), ct + dp(97), cx + dp(142), ct + dp(125)}
 		gfx := NewGfx(dc)
 		if gfx != nil {
 			fx, fy, fw, fh := float32(field.left), float32(field.top), float32(field.right-field.left), float32(field.bottom-field.top)
-			if cfg.Style == styleMinimal {
-				gfx.DrawRoundedRect(fx, fy, fw, fh, 0, HexAlphaARGB(0xFF, argbBorder&0x00FFFFFF), 1.0)
-			} else {
-				gfx.FillRoundedRect(fx, fy, fw, fh, float32(dp(6)), HexAlphaARGB(0x30, argbAccent&0x00FFFFFF))
-				gfx.DrawRoundedRect(fx, fy, fw, fh, float32(dp(6)), argbAccent, 1.2)
-			}
+			gfx.FillRoundedRect(fx, fy, fw, fh, float32(dp(6)), HexAlphaARGB(0x30, argbAccent&0x00FFFFFF))
+			gfx.DrawRoundedRect(fx, fy, fw, fh, float32(dp(6)), argbAccent, 1.2)
 			gfx.Destroy()
 		}
 	case 3: // System & app exclusions
@@ -849,16 +783,13 @@ func drawSettingsTab(dc uintptr, tab int, cx, ct, cw int32) {
 func drawOverviewTab(dc uintptr, cx, ct, cw, winH int32) {
 	drawTitleBlock(dc, cx, cw, tr("Tổng quan", "Overview"), tr("Thiết lập các tùy chọn cơ bản để sử dụng Tui Gõ", "Configure essential options for Tui Gõ"))
 
-	// Hero Card with active glass depth. Terminal never inverts the hero fill:
-	// the whole hero panel disappears — the VI/EN state is plain text.
-	heroActive := effectiveViet() && cfg.Style != styleMinimal
-	if cfg.Style != styleMinimal {
-		heroRc := rect{cx, ct, cx + cw, ct + dp(56)}
-		gfx := NewGfx(dc)
-		if gfx != nil {
-			gfx.DrawGlassCardExt(float32(heroRc.left), float32(heroRc.top), float32(heroRc.right-heroRc.left), float32(heroRc.bottom-heroRc.top), float32(dp(10)), isDark(), false, heroActive)
-			gfx.Destroy()
-		}
+	// Hero Card with active glass depth.
+	heroActive := effectiveViet()
+	heroRc := rect{cx, ct, cx + cw, ct + dp(56)}
+	gfx := NewGfx(dc)
+	if gfx != nil {
+		gfx.DrawGlassCardExt(float32(heroRc.left), float32(heroRc.top), float32(heroRc.right-heroRc.left), float32(heroRc.bottom-heroRc.top), float32(dp(10)), isDark(), false, heroActive)
+		gfx.Destroy()
 	}
 
 	// Hero Card text — status display only (no master switch, EVKey-style).
@@ -950,9 +881,6 @@ func drawOverviewTab(dc uintptr, cx, ct, cw, winH int32) {
 	drawSettingsCard(dc, ftRc)
 
 	sx := cx + dp(22)
-	if cfg.Style == styleMinimal {
-		sx = cx + dp(20) // Terminal: dot sits on the marker column (cx+16+4)
-	}
 	sy := ftRc.top + dp(24)
 	fgfx := NewGfx(dc)
 	if fgfx != nil {
@@ -960,10 +888,8 @@ func drawOverviewTab(dc uintptr, cx, ct, cw, winH int32) {
 		if !effectiveViet() {
 			dotCol = argbMuted
 		}
-		// Glowing outer ring (plain core dot only on Terminal)
-		if cfg.Style != styleMinimal {
-			fgfx.FillCircle(float32(sx), float32(sy), float32(dp(8)), HexAlphaARGB(0x28, dotCol&0x00FFFFFF))
-		}
+		// Glowing outer ring
+		fgfx.FillCircle(float32(sx), float32(sy), float32(dp(8)), HexAlphaARGB(0x28, dotCol&0x00FFFFFF))
 		// Core status dot
 		fgfx.FillCircle(float32(sx), float32(sy), float32(dp(4)), dotCol)
 		fgfx.Destroy()
@@ -1031,7 +957,7 @@ func drawAboutTab(dc uintptr, cx, ct, cw, winH int32) {
 	pDrawText.Call(dc, uintptr(unsafe.Pointer(utf16ptr(tr("Tính năng", "Features")))), ^uintptr(0), uintptr(unsafe.Pointer(&info)), DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX)
 	pSelectObject.Call(dc, fontNormal)
 	rows := []struct{ label, value string }{
-		{tr("Kiểu gõ", "Input methods"), "Telex · Simple Telex · VNI · VIQR"},
+		{tr("Kiểu gõ", "Input methods"), "VNI · Telex · Simple Telex · VIQR"},
 		{tr("Bảng mã", "Charsets"), "Unicode · TCVN3"},
 		{tr("Tùy chỉnh", "Customization"), tr("Phím tắt · Ứng dụng loại trừ", "Shortcuts · App exclusions")},
 	}
@@ -1229,9 +1155,7 @@ func drawLangBtn(di *drawItemStruct) {
 
 	gfx := NewGfx(dc)
 	if gfx != nil {
-		if cfg.Style != styleMinimal {
-			gfx.DrawGlassCard(float32(rc.left), float32(rc.top), float32(rc.right-rc.left), float32(rc.bottom-rc.top), float32(dp(6)), isDark(), pressed)
-		}
+		gfx.DrawGlassCard(float32(rc.left), float32(rc.top), float32(rc.right-rc.left), float32(rc.bottom-rc.top), float32(dp(6)), isDark(), pressed)
 		gfx.Destroy()
 	}
 
@@ -1514,13 +1438,13 @@ func buildControls(h uintptr) {
 	// ---- Tab 0: Tổng quan (Overview matching mockup) ----
 	curTab = 0
 	// 4 Radio pills for Kiểu gõ (single-line, with hover tooltips explaining rules)
+	addRadio(cRadioVni, "VNI", "")
 	addRadio(cRadioTelex, "Telex", "")
 	addRadio(cRadioTelexSimple, "Simple Telex", "")
-	addRadio(cRadioVni, "VNI", "")
 	addRadio(cRadioViqr, "VIQR", "")
+	attachControlTooltip(h, ctlHnd[cRadioVni], imGuide(ImVni))
 	attachControlTooltip(h, ctlHnd[cRadioTelex], imGuide(ImTelex))
 	attachControlTooltip(h, ctlHnd[cRadioTelexSimple], imGuide(ImTelexSimple))
-	attachControlTooltip(h, ctlHnd[cRadioVni], imGuide(ImVni))
 	attachControlTooltip(h, ctlHnd[cRadioViqr], imGuide(ImViqr))
 
 	// 6 Checkboxes for Tùy chọn chung (2 columns)
@@ -1538,7 +1462,7 @@ func buildControls(h uintptr) {
 	stIMSection = addSection(tr("KIỂU GÕ NÂNG CAO", "ADVANCED INPUT METHOD"))
 	stLbIM = addLabel(tr("Kiểu gõ", "Method"))
 	cb := mkCtl(h, ctlDef{cIMCombo, "COMBOBOX", CBS_DROPDOWNLIST | WS_TABSTOP, "", 0, 0, 10, 10})
-	comboAdd(cb, []string{"Telex", "Simple Telex", "VNI", "VIQR",
+	comboAdd(cb, []string{"VNI", "Telex", "Simple Telex", "VIQR",
 		"Telex + VNI", "MS-VI", tr("Tự định nghĩa", "Custom keymap")}, 0)
 	attachControlTooltip(h, cb, imGuide(gIM))
 	if isDark() {
@@ -1568,7 +1492,7 @@ func buildControls(h uintptr) {
 	stLbHotkey = addLabel(tr("Phím", "Key"))
 	hotkeyEdit := mkCtl(h, ctlDef{cHotkeyBox, "EDIT", WS_TABSTOP | 0x0001 | 0x0008, "", 0, 0, 10, 10})
 	pSendMessage.Call(hotkeyEdit, 0x00C5 /* EM_LIMITTEXT */, 1, 0)
-	stHotkeyHint = addHint(tr("A-Z hoặc 0-9 · có thể để trống", "A-Z or 0-9 · can be left blank"))
+	stHotkeyHint = addHint(tr("A-Z/0-9 · kèm Ctrl/Shift/Alt/Win", "A-Z/0-9 · with Ctrl/Shift/Alt/Win"))
 	addSw(cUseCtrlShift, tr("Thêm Ctrl + Shift làm phím chuyển", "Also toggle with Ctrl + Shift"))
 	stFKeySection = addSection(tr("PHÍM NHANH (F-KEYS)", "FUNCTION HOTKEYS (F-KEYS)"))
 	addSw(cF1, tr("F1 — Bật tiếng Việt", "F1 — Enable Vietnamese"))
@@ -1598,7 +1522,7 @@ func buildControls(h uintptr) {
 	stStyleSection = addSection(tr("PHONG CÁCH CHỦ ĐỀ", "THEME STYLE"))
 	for _, tid := range []int{
 		cThemeAuto, cThemeLight, cThemeDark,
-		cThemeBasic, cThemeJade, cThemeIosPure, cThemeCyberNeon, cThemeMatchaLatte, cThemeMaterialTeal, cThemeMinimal,
+		cThemeBasic, cThemeJade, cThemeIosPure, cThemeCyberNeon, cThemeMatchaLatte, cThemeGTA6,
 	} {
 		btnIDs[tid] = true
 	}
@@ -1610,8 +1534,7 @@ func buildControls(h uintptr) {
 	mkCtl(h, ctlDef{cThemeIosPure, "BUTTON", BS_OWNERDRAW | WS_TABSTOP, "iOS 18 Pro", 0, 0, 10, 10})
 	mkCtl(h, ctlDef{cThemeCyberNeon, "BUTTON", BS_OWNERDRAW | WS_TABSTOP, "Cyber Neon", 0, 0, 10, 10})
 	mkCtl(h, ctlDef{cThemeMatchaLatte, "BUTTON", BS_OWNERDRAW | WS_TABSTOP, "Matcha Latte", 0, 0, 10, 10})
-	mkCtl(h, ctlDef{cThemeMaterialTeal, "BUTTON", BS_OWNERDRAW | WS_TABSTOP, "Material 3", 0, 0, 10, 10})
-	mkCtl(h, ctlDef{cThemeMinimal, "BUTTON", BS_OWNERDRAW | WS_TABSTOP, "Terminal", 0, 0, 10, 10})
+	mkCtl(h, ctlDef{cThemeGTA6, "BUTTON", BS_OWNERDRAW | WS_TABSTOP, "GTA VI", 0, 0, 10, 10})
 	stTraySection = addSection(tr("BIỂU TƯỢNG KHAY HỆ THỐNG", "TRAY ICON"))
 	for _, tid := range []int{cTrayV, cTrayVBg, cTrayE, cTrayEBg} {
 		btnIDs[tid] = true
@@ -1678,9 +1601,9 @@ func layoutAll() {
 
 	// Tab 0 — Tổng quan (4 radio cards on 1 row)
 	pw := (cw - 3*dp(6)) / 4
-	place(cRadioTelex, cx, ct+dp(106), pw, dp(44))
-	place(cRadioTelexSimple, cx+pw+dp(6), ct+dp(106), pw, dp(44))
-	place(cRadioVni, cx+2*(pw+dp(6)), ct+dp(106), pw, dp(44))
+	place(cRadioVni, cx, ct+dp(106), pw, dp(44))
+	place(cRadioTelex, cx+pw+dp(6), ct+dp(106), pw, dp(44))
+	place(cRadioTelexSimple, cx+2*(pw+dp(6)), ct+dp(106), pw, dp(44))
 	rx4 := cx + 3*(pw+dp(6))
 	place(cRadioViqr, rx4, ct+dp(106), cx+cw-rx4, dp(44))
 	cw2 := (cw - dp(24)) / 2
@@ -1743,38 +1666,18 @@ func layoutAll() {
 	themeX3 := cx + dp(16) + 2*(btnW+dp(8))
 	place(cThemeDark, themeX3, ct+dp(40), cx+cw-dp(16)-themeX3, dp(38))
 
-	// Seven styles. Carded styles keep the original single preview row at
-	// ct+146 (proven to fit, incl. the Cơ bản accent pickers); Terminal is a
-	// compact two-row text list — no previews, no cards.
-	styleAll := []int{cThemeBasic, cThemeJade, cThemeIosPure, cThemeCyberNeon, cThemeMatchaLatte, cThemeMaterialTeal, cThemeMinimal}
-	if cfg.Style == styleMinimal {
-		place(stStyleSection, cx+dp(16), ct+dp(92), cw-dp(32), dp(20))
-		styleRows := [][]int{
-			styleAll[:4],
-			styleAll[4:],
+	// Seven styles in one preview row at ct+146 (proven to fit, incl. the
+	// Cơ bản accent pickers).
+	styleAll := []int{cThemeBasic, cThemeJade, cThemeIosPure, cThemeCyberNeon, cThemeMatchaLatte, cThemeGTA6}
+	place(stStyleSection, cx+dp(16), ct+dp(118), cw-dp(32), dp(20))
+	btnNW := (cw - dp(32) - int32(len(styleAll)-1)*dp(6)) / int32(len(styleAll))
+	for i, tid := range styleAll {
+		tx := cx + dp(16) + int32(i)*(btnNW+dp(6))
+		tw := btnNW
+		if i == len(styleAll)-1 {
+			tw = cx + cw - dp(16) - tx
 		}
-		for row, ids := range styleRows {
-			btnNW := (cw - dp(32) - int32(len(ids)-1)*dp(6)) / int32(len(ids))
-			for i, tid := range ids {
-				tx := cx + dp(16) + int32(i)*(btnNW+dp(6))
-				tw := btnNW
-				if i == len(ids)-1 {
-					tw = cx + cw - dp(16) - tx
-				}
-				place(tid, tx, ct+dp(120)+int32(row)*dp(48), tw, dp(40))
-			}
-		}
-	} else {
-		place(stStyleSection, cx+dp(16), ct+dp(118), cw-dp(32), dp(20))
-		btnNW := (cw - dp(32) - int32(len(styleAll)-1)*dp(6)) / int32(len(styleAll))
-		for i, tid := range styleAll {
-			tx := cx + dp(16) + int32(i)*(btnNW+dp(6))
-			tw := btnNW
-			if i == len(styleAll)-1 {
-				tw = cx + cw - dp(16) - tx
-			}
-			place(tid, tx, ct+dp(146), tw, dp(64))
-		}
+		place(tid, tx, ct+dp(146), tw, dp(64))
 	}
 	// Accent pickers live at the bottom of the style card — Cơ bản only.
 	// The card grows dp(48) when visible, so everything below shifts by accOff.
@@ -1788,9 +1691,6 @@ func layoutAll() {
 		place(cAccentReset, cx+dp(24)+aw*2+dp(8), ct+dp(240), dp(72), dp(28))
 	}
 	traySecY, trayRowY, trayHintY := dp(248), dp(272), dp(310)
-	if cfg.Style == styleMinimal {
-		traySecY, trayRowY, trayHintY = dp(216), dp(240), dp(278)
-	}
 	place(stTraySection, cx+dp(16), ct+traySecY+accOff, cw-dp(32), dp(20))
 	trayY := ct + trayRowY + accOff
 	trayW := (cw - dp(32) - dp(16) - 3*dp(8) - dp(80)) / 4
@@ -2044,7 +1944,7 @@ func syncControls() {
 	pSendMessage.Call(ctlHnd[cCharset], CB_SETCURSEL, uintptr(cfg.Charset), 0)
 	for _, tid := range []int{
 		cThemeAuto, cThemeLight, cThemeDark,
-		cThemeBasic, cThemeJade, cThemeIosPure, cThemeCyberNeon, cThemeMatchaLatte, cThemeMaterialTeal,
+		cThemeBasic, cThemeJade, cThemeIosPure, cThemeCyberNeon, cThemeMatchaLatte, cThemeGTA6,
 	} {
 		if ctlHnd[tid] != 0 {
 			pInvalidateRect.Call(ctlHnd[tid], 0, 1)
@@ -2384,6 +2284,12 @@ func settingsCommand(id int) {
 				m |= 1 << i
 			}
 		}
+		// A key with no modifier would swallow that key everywhere, so
+		// keep Ctrl on rather than leave a dead hotkey behind.
+		if m == 0 && cfg.HotkeyVk != 0 {
+			m = 1
+			setCheck(cModCtrl, true)
+		}
 		cfg.HotkeyMods = m
 	case cUseCtrlShift:
 		cfg.UseCtrlShift = getCheck(cUseCtrlShift)
@@ -2488,7 +2394,7 @@ func settingsCommand(id int) {
 			pDestroyWindow.Call(gSettingsHwnd)
 			return
 		}
-	case cThemeBasic, cThemeJade, cThemeIosPure, cThemeCyberNeon, cThemeMatchaLatte, cThemeMaterialTeal, cThemeMinimal:
+	case cThemeBasic, cThemeJade, cThemeIosPure, cThemeCyberNeon, cThemeMatchaLatte, cThemeGTA6:
 		newStyle := styleBasic
 		switch id {
 		case cThemeJade:
@@ -2499,10 +2405,8 @@ func settingsCommand(id int) {
 			newStyle = styleCyberNeon
 		case cThemeMatchaLatte:
 			newStyle = styleMatchaLatte
-		case cThemeMaterialTeal:
-			newStyle = styleMaterialTeal
-		case cThemeMinimal:
-			newStyle = styleMinimal
+		case cThemeGTA6:
+			newStyle = styleGTA6
 		}
 		if newStyle != cfg.Style {
 			cfg.Style = newStyle
@@ -2652,15 +2556,33 @@ func settingsProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			return 0
 		}
 		if code == 0x0300 && id == cHotkeyBox {
+			if gHotkeyBoxFixing {
+				return 0
+			}
 			var buf [8]uint16
 			pGetWndText.Call(ctlHnd[cHotkeyBox],
 				uintptr(unsafe.Pointer(&buf[0])), 8)
-			cfg.HotkeyVk = 0
-			if c := buf[0]; c != 0 {
-				if c >= 'a' && c <= 'z' {
-					c -= 32
+			vk := hotkeyVkFromChar(buf[0])
+			if buf[0] != 0 && vk == 0 {
+				// Only A-Z / 0-9: any other character code would be
+				// compared against a virtual-key code and swallow a
+				// different key (96 = '`' is VK_NUMPAD0).
+				pMessageBeep.Call(0x00000010) // MB_ICONHAND
+				keyTxt := ""
+				if cfg.HotkeyVk != 0 {
+					keyTxt = string(rune(cfg.HotkeyVk))
 				}
-				cfg.HotkeyVk = int(c)
+				gHotkeyBoxFixing = true
+				pSetWndText.Call(ctlHnd[cHotkeyBox], uintptr(unsafe.Pointer(utf16ptr(keyTxt))))
+				gHotkeyBoxFixing = false
+				return 0
+			}
+			cfg.HotkeyVk = vk
+			// A bare key hotkey would eat that key everywhere, so a key
+			// always carries at least Ctrl (default Alt+Z keeps Alt).
+			if cfg.HotkeyVk != 0 && cfg.HotkeyMods == 0 {
+				cfg.HotkeyMods = 1
+				setCheck(cModCtrl, true)
 			}
 			saveSettings()
 			return 0
@@ -2768,7 +2690,7 @@ func settingsProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			case id == cThemeAuto || id == cThemeLight || id == cThemeDark:
 				pressed := di.itemState&ODS_SELECTED != 0
 				drawSmoothThemeButton(di.hDC, di.rcItem, id, pressed)
-			case id == cThemeBasic || id == cThemeJade || id == cThemeIosPure || id == cThemeCyberNeon || id == cThemeMatchaLatte || id == cThemeMaterialTeal || id == cThemeMinimal:
+			case id == cThemeBasic || id == cThemeJade || id == cThemeIosPure || id == cThemeCyberNeon || id == cThemeMatchaLatte || id == cThemeGTA6:
 				pressed := di.itemState&ODS_SELECTED != 0
 				drawSmoothStyleCard(di.hDC, di.rcItem, id, pressed)
 			case id == cTrayV || id == cTrayVBg || id == cTrayE || id == cTrayEBg || id == cAccent || id == cAccentText:
@@ -2888,14 +2810,10 @@ func paintSettingsBackdrop(dc uintptr, winW, winH int32, dark bool) {
 		gfx.FillAtmosphericGlassBg(float32(winW), float32(winH), dark)
 		if settingsHasRoundCorners() {
 			gfx.DrawRoundedRect(0.5, 0.5, float32(winW)-1.0, float32(winH)-1.0, float32(dp(8)), argbBorder, 1.0)
-			if cfg.Style != styleMinimal {
-				gfx.DrawLine(float32(dp(8)), 1.0, float32(winW-dp(8)), 1.0, HexAlphaARGB(0x40, 0xFFFFFF), 1.0)
-			}
+			gfx.DrawLine(float32(dp(8)), 1.0, float32(winW-dp(8)), 1.0, HexAlphaARGB(0x40, 0xFFFFFF), 1.0)
 		} else {
 			gfx.DrawRect(0.5, 0.5, float32(winW)-1.0, float32(winH)-1.0, argbBorder, 1.0)
-			if cfg.Style != styleMinimal {
-				gfx.DrawLine(1.0, 1.0, float32(winW)-1.0, 1.0, HexAlphaARGB(0x40, 0xFFFFFF), 1.0)
-			}
+			gfx.DrawLine(1.0, 1.0, float32(winW)-1.0, 1.0, HexAlphaARGB(0x40, 0xFFFFFF), 1.0)
 		}
 		gfx.Destroy()
 	} else {
@@ -2904,9 +2822,6 @@ func paintSettingsBackdrop(dc uintptr, winW, winH int32, dark bool) {
 	}
 	drawTopHeaderBase(dc, winW)
 	divTop, divBot := dp(50), winH-dp(14)
-	if cfg.Style == styleMinimal {
-		divTop, divBot = dp(44), winH // Terminal: full-height separator
-	}
 	divLine := rect{railW, divTop, railW + 1, divBot}
 	pFillRect.Call(dc, uintptr(unsafe.Pointer(&divLine)), brBorder)
 }
