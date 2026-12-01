@@ -28,7 +28,7 @@ targets:
         excludes: ["Info.plist"]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.tuigo.inputmethod
+        PRODUCT_BUNDLE_IDENTIFIER: com.tuigo.inputmethod.TuiGo
         PRODUCT_NAME: "Tui Go"
         INFOPLIST_FILE: Resources/Info.plist
     dependencies:

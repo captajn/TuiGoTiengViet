@@ -1,10 +1,14 @@
 import Foundation
 import TuiGoEngine
 
+extension Notification.Name {
+    static let tuiGoConfigDidChange = Notification.Name("com.tuigo.inputmethod.configDidChange")
+}
+
 // Shared config for the macOS port. Same key=value ini as Windows/Linux.
 // Files live in ~/Library/Application Support/TuiGo/:
 //   tuigo.ini, macro.txt, keymap.txt
-struct TuiGoConfig {
+struct TuiGoConfig: Equatable {
     var vietKey = true
     var inputMethod = 0            // engine.ImTelex
     var spellCheck = true
@@ -13,6 +17,8 @@ struct TuiGoConfig {
     var macroEnabled = true
     var autoNonVnRestore = false
     var autoCap = false
+    var jisYenBackslash = true     // JIS: the ¥ key types a backslash
+    var preeditNoUnderline = true  // compose without visible underline / dark highlight
     var toggles: [String] = ["ctrl+shift"]  // + "alt+z"
     var launchAtLogin = false      // LaunchAgent, not saved to ini
 
@@ -40,6 +46,8 @@ struct TuiGoConfig {
         c.macroEnabled = bit("MacroEnabled", c.macroEnabled)
         c.autoNonVnRestore = bit("AutoNonVnRestore", c.autoNonVnRestore)
         c.autoCap = bit("AutoCap", c.autoCap)
+        c.jisYenBackslash = bit("JisYenBackslash", c.jisYenBackslash)
+        c.preeditNoUnderline = bit("PreeditNoUnderline", c.preeditNoUnderline)
         if let v = m["ToggleKey"] {
             c.toggles = v.split(separator: ",")
                 .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
@@ -72,16 +80,19 @@ struct TuiGoConfig {
         s += "MacroEnabled=\(b(macroEnabled))\n"
         s += "AutoNonVnRestore=\(b(autoNonVnRestore))\n"
         s += "AutoCap=\(b(autoCap))\n"
+        s += "JisYenBackslash=\(b(jisYenBackslash))\n"
+        s += "PreeditNoUnderline=\(b(preeditNoUnderline))\n"
         s += "ToggleKey=\(toggles.joined(separator: ","))\n"
         let tmp = Self.iniURL.appendingPathExtension("tmp")
         try s.write(to: tmp, atomically: true, encoding: .utf8)
         _ = try? FileManager.default.removeItem(at: Self.iniURL)
         try FileManager.default.moveItem(at: tmp, to: Self.iniURL)
+        NotificationCenter.default.post(name: .tuiGoConfigDidChange, object: nil)
     }
 
     // LaunchAgent for "khởi động cùng hệ thống" — works without signing.
     static var launchAgentPath: String {
-        NSHomeDirectory() + "/Library/LaunchAgents/com.tuigo.inputmethod.plist"
+        NSHomeDirectory() + "/Library/LaunchAgents/com.tuigo.inputmethod.TuiGo.plist"
     }
 
     func setLaunchAtLogin(_ on: Bool) throws {
@@ -96,11 +107,14 @@ struct TuiGoConfig {
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" \
         "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
         <plist version="1.0"><dict>
-            <key>Label</key><string>com.tuigo.inputmethod</string>
+            <key>Label</key><string>com.tuigo.inputmethod.TuiGo</string>
             <key>ProgramArguments</key><array><string>\(exe)</string></array>
             <key>RunAtLoad</key><true/>
         </dict></plist>
         """
+        let dir = (path as NSString).deletingLastPathComponent
+        try FileManager.default.createDirectory(
+            atPath: dir, withIntermediateDirectories: true)
         try plist.write(toFile: path, atomically: true, encoding: .utf8)
     }
 

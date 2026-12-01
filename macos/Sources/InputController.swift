@@ -10,18 +10,33 @@ final class InputController: IMKInputController {
 
     private var session: Session!
     private var cfg = TuiGoConfig.load()
+    private var hasMarkedText = false
+    private var configObserver: NSObjectProtocol?
 
-    // Ctrl+Shift clean-chord state (fires on release, like Windows)
+    // Ctrl+Shift clean-chord state (fires on release, like Windows). Purity is
+    // a timestamp of the last non-chord key rather than a latch: a latch that
+    // one interrupted chord left dirty kept swallowing the next Ctrl+Shift.
     private var ctrlHeld = false
     private var shiftHeld = false
     private var chordArmed = false
-    private var chordClean = false
+    private var chordDirtyAt = Date.distantPast
     private var noneHeldAt = Date.distantPast
     private var firstReleaseAt = Date.distantPast
 
     override init(server: IMKServer!, delegate: Any!, client inputClient: Any!) {
         super.init(server: server, delegate: delegate, client: inputClient)
         reloadConfig()
+        configObserver = NotificationCenter.default.addObserver(
+            forName: .tuiGoConfigDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.reloadConfig()
+        }
+    }
+
+    deinit {
+        if let obs = configObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
     }
 
     private func reloadConfig() {
@@ -48,9 +63,8 @@ final class InputController: IMKInputController {
         super.deactivateServer(sender)
     }
 
-    func commitComposition(sender: Any!) -> Bool {
+    override func commitComposition(_ sender: Any!) {
         apply(session.reset())
-        return true
     }
 
     override func recognizedEvents(_ sender: Any!) -> Int {
@@ -100,9 +114,26 @@ final class InputController: IMKInputController {
             setViet(true)
             return true
         }
+        // JIS keyboards: the ¥ key (keyCode 93) sits where ANSI has backslash.
+        // Insert "\" directly and consume the event so it works in both VI and EN
+        // modes (session.feed(0x5C) would forward "\" as a word-break, letting the
+        // client receive the original "¥" event instead).
+        if event.keyCode == 93, cfg.jisYenBackslash,
+           !mods.contains(.control), !mods.contains(.option), !mods.contains(.command),
+           event.characters == "¥" {
+            let act = session.feed(0x5C)
+            if !act.forward {
+                return apply(act)
+            }
+            apply(act)
+            self.client()?.insertText("\\", replacementRange: NSRange(location: NSNotFound, length: 0))
+            return true
+        }
 
         // any non-modifier key dirties a pending chord
-        chordClean = chordClean && !(ctrlHeld || shiftHeld)
+        if ctrlHeld || shiftHeld {
+            chordDirtyAt = Date()
+        }
 
         // Ctrl/Option/Command shortcuts bypass the engine, word invalidated.
         if mods.contains(.control) || mods.contains(.option) || mods.contains(.command) {
@@ -140,23 +171,30 @@ final class InputController: IMKInputController {
     }
 
     private func handleFlags(_ event: NSEvent) {
+        guard cfg.toggles.contains("ctrl+shift") else {
+            ctrlHeld = false
+            shiftHeld = false
+            chordArmed = false
+            return
+        }
         let m = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let ctrl = m.contains(.control), shift = m.contains(.shift)
         if m.contains(.option) || m.contains(.command) {
-            chordClean = false
+            chordDirtyAt = Date()
             chordArmed = false
         }
         if !ctrlHeld && !shiftHeld {
             noneHeldAt = Date()
-            chordClean = true
         }
-        if ctrl && shift && !(ctrlHeld && shiftHeld) && chordClean
+        if ctrl && shift && !(ctrlHeld && shiftHeld)
+            && chordDirtyAt < noneHeldAt
             && Date().timeIntervalSince(noneHeldAt) < 0.8 {
             chordArmed = true
         }
         if chordArmed && !ctrl && !shift {
             chordArmed = false
-            if chordClean && Date().timeIntervalSince(firstReleaseAt) < 0.7 {
+            if chordDirtyAt < noneHeldAt && ((ctrlHeld && shiftHeld)
+                || Date().timeIntervalSince(firstReleaseAt) < 0.7) {
                 toggleViet()
             }
         } else if chordArmed && !(ctrl && shift) {
@@ -173,27 +211,48 @@ final class InputController: IMKInputController {
     private func setViet(_ on: Bool) {
         guard cfg.vietKey != on else { return }
         cfg.vietKey = on
-        try? cfg.save()
         apply(session.setViet(on))
+        try? cfg.save()
     }
 
     // MARK: applying session actions to the client
 
+    // Always pass an NSAttributedString with transparent sRGB background so
+    // NSTextView does not apply markedTextAttributes (yellow/dark block fill).
+    // For "no underline", use single style + near-zero non-zero sRGB alpha so
+    // Chromium/Blink does not treat underlineStyle==0 or alpha==0 as a sentinel
+    // for its thick default foreground underline.
+    private static let preeditPlainAttrs: [NSAttributedString.Key: Any] = [
+        .underlineStyle: NSUnderlineStyle.single.rawValue,
+        .underlineColor: NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 0.01),
+        .backgroundColor: NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0),
+    ]
+    private static let preeditUnderlinedAttrs: [NSAttributedString.Key: Any] = [
+        .underlineStyle: NSUnderlineStyle.single.rawValue,
+        .underlineColor: NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 0.6),
+        .backgroundColor: NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0),
+    ]
+
+    @discardableResult
     private func apply(_ a: Session.Action) -> Bool {
-        let client = self.client() as? IMKTextInput
+        let client = self.client()
         let notFound = NSRange(location: NSNotFound, length: 0)
-        if !a.commit.isEmpty || a.preedit.isEmpty {
-            client?.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
-                                  replacementRange: notFound)
-        }
         if !a.commit.isEmpty {
             client?.insertText(Self.u16(a.commit), replacementRange: notFound)
+            hasMarkedText = false
+        } else if a.preedit.isEmpty && hasMarkedText {
+            client?.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
+                                  replacementRange: notFound)
+            hasMarkedText = false
         }
         if !a.preedit.isEmpty {
             let str = Self.u16(a.preedit)
-            client?.setMarkedText(str,
+            let attrs = cfg.preeditNoUnderline ? Self.preeditPlainAttrs : Self.preeditUnderlinedAttrs
+            let attr = NSAttributedString(string: str, attributes: attrs)
+            client?.setMarkedText(attr,
                 selectionRange: NSRange(location: str.utf16.count, length: 0),
                 replacementRange: notFound)
+            hasMarkedText = true
         }
         return !a.forward
     }
@@ -213,18 +272,13 @@ final class InputController: IMKInputController {
         vietItem.state = session.viet ? .on : .off
         menu.addItem(vietItem)
 
-        let imMenu = NSMenu()
-        for (label, im) in Self.inputMethods {
-            let item = NSMenuItem(title: label,
-                action: #selector(setIMFromMenu(_:)), keyEquivalent: "")
+        menu.addItem(.separator())
+        for (label, im, action) in Self.inputMethods {
+            let item = NSMenuItem(title: label, action: action, keyEquivalent: "")
             item.target = self
-            item.tag = im
             item.state = cfg.inputMethod == im ? .on : .off
-            imMenu.addItem(item)
+            menu.addItem(item)
         }
-        let imItem = NSMenuItem(title: "Kiểu gõ", action: nil, keyEquivalent: "")
-        imItem.submenu = imMenu
-        menu.addItem(imItem)
 
         menu.addItem(.separator())
         let settings = NSMenuItem(
@@ -235,20 +289,31 @@ final class InputController: IMKInputController {
         return menu
     }
 
-    private static let inputMethods: [(String, Int)] = [
-        ("Telex", 0), ("VNI", 1), ("VIQR", 2),
-        ("MS Vi (AllCode)", 3), ("Telex đơn giản", 5), ("Telex + VNI", 6),
+    private static let inputMethods: [(String, Int, Selector)] = [
+        ("Telex", 0, #selector(selectIMTelex(_:))),
+        ("VNI", 1, #selector(selectIMVNI(_:))),
+        ("VIQR", 2, #selector(selectIMVIQR(_:))),
+        ("MS Vi (AllCode)", 3, #selector(selectIMMSVi(_:))),
+        ("Telex đơn giản", 5, #selector(selectIMTelexSimple(_:))),
+        ("Telex + VNI", 6, #selector(selectIMTelexVNI(_:))),
     ]
 
-    @objc private func toggleFromMenu(_ sender: Any?) { toggleViet() }
-
-    @objc private func setIMFromMenu(_ sender: NSMenuItem) {
-        cfg.inputMethod = sender.tag
+    private func selectIM(_ im: Int) {
+        apply(session.reset())
+        cfg.inputMethod = im
+        session.eng.setInputMethod(im)
         try? cfg.save()
-        session.eng.setInputMethod(sender.tag)
     }
 
-    @objc private func openSettingsFromMenu(_ sender: Any?) {
+    @objc func toggleFromMenu(_ sender: Any?) { toggleViet() }
+    @objc func selectIMTelex(_ sender: Any?) { selectIM(0) }
+    @objc func selectIMVNI(_ sender: Any?) { selectIM(1) }
+    @objc func selectIMVIQR(_ sender: Any?) { selectIM(2) }
+    @objc func selectIMMSVi(_ sender: Any?) { selectIM(3) }
+    @objc func selectIMTelexSimple(_ sender: Any?) { selectIM(5) }
+    @objc func selectIMTelexVNI(_ sender: Any?) { selectIM(6) }
+
+    @objc func openSettingsFromMenu(_ sender: Any?) {
         AppDelegate.showSettings()
     }
 }

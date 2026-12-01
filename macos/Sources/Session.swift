@@ -35,7 +35,7 @@ final class Session {
     }
 
     func feed(_ ch: UInt32) -> Action {
-        if !viet { return forward() }
+        if !viet || ch > 0xFFFF { return forward() }
 
         var c = ch
         if autoCap && capNext && c >= 97 && c <= 122 { // 'a'..'z'

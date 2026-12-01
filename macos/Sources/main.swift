@@ -10,10 +10,20 @@ let kConnectionName = "TuiGo_Connection"
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static private(set) var shared: AppDelegate?
     private var settingsWindow: NSWindow?
+    // Retain the server for the lifetime of the process; `_ = IMKServer(...)`
+    // lets ARC release it immediately before NSApplication.run().
+    private var server: IMKServer?
 
     override init() {
         super.init()
         AppDelegate.shared = self
+    }
+
+    // IMKServer(name:bundleIdentifier:) reads InputMethodServerControllerClass
+    // from Info.plist. The older name:controllerClass:delegateClass: variant
+    // dereferences an unallocated _private (0x8) in _IMKServerLegacy on macOS 14/15.
+    func startServer(connectionName: String, bundleIdentifier: String) {
+        server = IMKServer(name: connectionName, bundleIdentifier: bundleIdentifier)
     }
 
     static func showSettings() {
@@ -43,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 let delegate = AppDelegate()
 NSApplication.shared.delegate = delegate
-_ = IMKServer(name: kConnectionName,
-              controllerClass: InputController.self,
-              delegateClass: nil)
+if let bundleIdentifier = Bundle.main.bundleIdentifier {
+    delegate.startServer(connectionName: kConnectionName, bundleIdentifier: bundleIdentifier)
+}
 NSApplication.shared.run()

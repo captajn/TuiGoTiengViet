@@ -5,7 +5,7 @@
 # macos/Resources/ before project generation so they get bundled.
 set -eu
 repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-python3 -P "$repo/scripts/check-no-diagnostics.py"
+PYTHONSAFEPATH=1 python3 "$repo/scripts/check-no-diagnostics.py"
 
 # engine unit tests (shared Swift package)
 cd "$repo/ios" && swift test
@@ -34,4 +34,17 @@ appdir="$repo/build/macos/Build/Products/Release/Tui Go.app"
 test -d "$appdir"
 test -f "$appdir/Contents/Resources/icon.tiff"
 test -f "$appdir/Contents/Resources/AppIcon.icns"
+# Info.plist contract HIToolbox depends on: the bundle id must carry the
+# ".inputmethod." component and the mode list uses the *Key suffix names,
+# otherwise the input source never shows up in the input menu.
+plist="$appdir/Contents/Info.plist"
+plutil -lint "$plist" >/dev/null
+plutil -extract CFBundleIdentifier raw "$plist" | grep -q '\.inputmethod\.'
+plutil -extract CFBundleIdentifier raw "$plist" | grep -q 'com.tuigo.inputmethod.TuiGo'
+plutil -extract ComponentInputModeDict.tsInputModeListKey xml1 -o - "$plist" \
+  | grep -q 'com.tuigo.inputmethod.TuiGo.vi'
+plutil -extract ComponentInputModeDict.tsVisibleInputModeOrderedArrayKey xml1 -o - "$plist" \
+  | grep -q 'com.tuigo.inputmethod.TuiGo.vi'
+test -f "$appdir/Contents/Resources/vi.lproj/InfoPlist.strings"
+test -f "$appdir/Contents/Resources/en.lproj/InfoPlist.strings"
 echo "check-macos: PASS -> $appdir"
