@@ -36,8 +36,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let hosting = NSHostingController(rootView: view)
             let win = NSWindow(contentViewController: hosting)
             win.title = "Cài đặt Tui Gõ"
-            win.styleMask = [.titled, .closable, .miniaturizable]
-            win.setContentSize(NSSize(width: 520, height: 620))
+            win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            win.setContentSize(NSSize(width: 680, height: 560))
+            win.minSize = NSSize(width: 620, height: 480)
+            win.center()
             win.isReleasedWhenClosed = false
             settingsWindow = win
         }

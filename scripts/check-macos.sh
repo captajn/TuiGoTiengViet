@@ -32,6 +32,8 @@ xcodebuild -project TuiGoMac.xcodeproj -scheme TuiGoMac \
 
 appdir="$repo/build/macos/Build/Products/Release/Tui Go.app"
 test -d "$appdir"
+codesign --force --deep --sign - "$appdir"
+codesign --verify --deep --strict "$appdir"
 test -f "$appdir/Contents/Resources/icon.tiff"
 test -f "$appdir/Contents/Resources/AppIcon.icns"
 # Info.plist contract HIToolbox depends on: the bundle id must carry the
