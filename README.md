@@ -161,7 +161,7 @@ cd macos
 
 Hoặc chỉ build kiểm thử bằng `sh scripts/check-macos.sh` (app được build và ký ad-hoc ở `build/macos/Build/Products/Release/Tui Go.app`). `./install.sh` sẽ tự copy vào `~/Library/Input Methods/` và đăng ký với hệ thống; sau đó thêm **Tui Gõ** trong **System Settings → Keyboard → Input Sources** (có thể cần đăng xuất/đăng nhập nếu macOS chưa hiện nguồn mới).
 
-Bật/tắt VI/EN và đổi kiểu gõ (Telex, VNI, VIQR, Telex + VNI…) ngay trong input menu hoặc bằng Ctrl+Shift / Alt+Z theo tùy chọn. Trên bàn phím JIS, phím 英数 chuyển sang EN, かな chuyển sang VI và phím ¥ gõ ra `\` (tắt được trong Cài đặt). Chữ đang gõ mặc định ẩn gạch chân/nền nổi; có thể bật lại gạch chân trong Cài đặt. Cài đặt và macro editor nằm trong cùng app.
+Bật/tắt VI/EN và đổi kiểu gõ (Telex, VNI, VIQR, Telex + VNI…) ngay trong input menu hoặc bằng Ctrl+Shift / Alt+Z theo tùy chọn. Trên bàn phím JIS, phím 英数 chuyển sang EN, かな chuyển sang VI và phím ¥ gõ ra `\` (tắt được trong Cài đặt). Chữ đang gõ mặc định không gạch chân/nền nổi. Cài đặt và macro editor nằm trong cùng app.
 
 ### Linux
 

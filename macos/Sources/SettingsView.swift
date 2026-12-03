@@ -443,13 +443,6 @@ struct SettingsView: View {
             SectionCard(title: "Hiển thị & Bàn phím", pal: pal) {
                 VStack(spacing: 0) {
                     ToggleRow(
-                        title: "Không gạch chân chữ đang gõ",
-                        subtitle: "Ẩn gạch chân và nền nổi khi đang ghép dấu",
-                        isOn: $cfg.preeditNoUnderline,
-                        pal: pal
-                    )
-                    CardDivider(pal: pal)
-                    ToggleRow(
                         title: "Bàn phím JIS: phím ¥ gõ ra \\",
                         subtitle: "Áp dụng cho bàn phím Nhật (phím 英数/かな đổi EN/VI)",
                         isOn: $cfg.jisYenBackslash,

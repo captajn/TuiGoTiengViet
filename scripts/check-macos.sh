@@ -11,8 +11,11 @@ PYTHONSAFEPATH=1 python3 "$repo/scripts/check-no-diagnostics.py"
 cd "$repo/ios" && swift test
 
 cd "$repo/macos"
-command -v xcodegen >/dev/null
 command -v xcodebuild >/dev/null
+if ! command -v xcodegen >/dev/null 2>&1 && [ ! -d TuiGoMac.xcodeproj ]; then
+  echo "missing xcodegen and TuiGoMac.xcodeproj" >&2
+  exit 1
+fi
 
 # icons from the shipped mascot (app/logo.jpg) — same source as mobile.
 iconset=build/AppIcon.iconset
@@ -25,13 +28,25 @@ for px in 16 32 128 256 512; do
 done
 iconutil -c icns "$iconset" -o Resources/AppIcon.icns
 
-xcodegen
-xcodebuild -project TuiGoMac.xcodeproj -scheme TuiGoMac \
-  -configuration Release -derivedDataPath "$repo/build/macos" \
-  build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+if command -v xcodegen >/dev/null 2>&1; then
+  xcodegen
+fi
+set -- -project TuiGoMac.xcodeproj -scheme TuiGoMac -configuration Release -derivedDataPath "$repo/build/macos"
+if [ -n "${TUIGO_VERSION:-}" ]; then
+  set -- "$@" "MARKETING_VERSION=$TUIGO_VERSION"
+fi
+if [ "${TUIGO_UNIVERSAL:-0}" = "1" ]; then
+  set -- "$@" "ARCHS=arm64 x86_64" ONLY_ACTIVE_ARCH=NO
+fi
+xcodebuild "$@" build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
 
 appdir="$repo/build/macos/Build/Products/Release/Tui Go.app"
 test -d "$appdir"
+if [ "${TUIGO_UNIVERSAL:-0}" = "1" ]; then
+  archs=$(lipo -info "$appdir/Contents/MacOS/Tui Go")
+  echo "$archs" | grep -q 'arm64'
+  echo "$archs" | grep -q 'x86_64'
+fi
 codesign --force --deep --sign - "$appdir"
 codesign --verify --deep --strict "$appdir"
 test -f "$appdir/Contents/Resources/icon.tiff"

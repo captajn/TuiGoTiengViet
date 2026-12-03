@@ -217,20 +217,14 @@ final class InputController: IMKInputController {
 
     // MARK: applying session actions to the client
 
-    // Always pass an NSAttributedString with transparent sRGB background so
-    // NSTextView does not apply markedTextAttributes (yellow/dark block fill).
-    // For "no underline", use single style + near-zero non-zero sRGB alpha so
-    // Chromium/Blink does not treat underlineStyle==0 or alpha==0 as a sentinel
-    // for its thick default foreground underline.
-    private static let preeditPlainAttrs: [NSAttributedString.Key: Any] = [
-        .underlineStyle: NSUnderlineStyle.single.rawValue,
-        .underlineColor: NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 0.01),
-        .backgroundColor: NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0),
-    ]
-    private static let preeditUnderlinedAttrs: [NSAttributedString.Key: Any] = [
-        .underlineStyle: NSUnderlineStyle.single.rawValue,
-        .underlineColor: NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 0.6),
-        .backgroundColor: NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0),
+    // Always compose without underline or highlight fill. Setting underlineStyle
+    // to 0 (none) with clear colors prevents AppKit/TSM from mapping the marked
+    // text to kTSMHiliteRawText (which drew a visible underline regardless of
+    // underlineColor alpha).
+    private static let preeditAttrs: [NSAttributedString.Key: Any] = [
+        .underlineStyle: 0,
+        .underlineColor: NSColor.clear,
+        .backgroundColor: NSColor.clear,
     ]
 
     @discardableResult
@@ -247,8 +241,7 @@ final class InputController: IMKInputController {
         }
         if !a.preedit.isEmpty {
             let str = Self.u16(a.preedit)
-            let attrs = cfg.preeditNoUnderline ? Self.preeditPlainAttrs : Self.preeditUnderlinedAttrs
-            let attr = NSAttributedString(string: str, attributes: attrs)
+            let attr = NSAttributedString(string: str, attributes: Self.preeditAttrs)
             client?.setMarkedText(attr,
                 selectionRange: NSRange(location: str.utf16.count, length: 0),
                 replacementRange: notFound)
