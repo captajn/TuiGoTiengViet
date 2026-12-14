@@ -14,7 +14,8 @@
   <a href="#tính-năng">Tính năng</a> ·
   <a href="#quyền-riêng-tư-và-dữ-liệu">Quyền riêng tư</a> ·
   <a href="#cài-đặt-và-build">Cài đặt / Build</a> ·
-  <a href="#kiểm-chứng">Kiểm chứng</a>
+  <a href="#kiểm-chứng">Kiểm chứng</a> ·
+  <a href="ROADMAP.md">Roadmap</a>
 </p>
 
 ## Giới thiệu

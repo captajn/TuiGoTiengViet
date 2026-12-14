@@ -45,6 +45,7 @@ tools/
 !/AGENTS.md
 !/CONTRIBUTING.md
 !/SECURITY.md
+!/ROADMAP.md
 
 # Local UI reference images
 assets/ui-concept-*.jpg
