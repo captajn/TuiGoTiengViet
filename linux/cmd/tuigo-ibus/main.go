@@ -468,13 +468,13 @@ func component() *ibus.Component {
 	c := ibus.NewComponent(
 		"org.freedesktop.IBus.TuiGo",
 		"Vietnamese input method (Telex/VNI/VIQR)",
-		"0.0.9", "GPL-3.0", "Tui Go", "",
+		"0.0.9", "GPL-3.0-or-later", "Tui Go", "",
 		self+" --ibus", "",
 	)
 	ed := ibus.FullEngineDesc(
 		"tuigo", "Tui Gõ (Vietnamese)",
 		"Bộ gõ tiếng Việt — Telex, VNI, VIQR",
-		"vi", "GPL-3.0", "Tui Go", icon, "us",
+		"vi", "GPL-3.0-or-later", "Tui Go", icon, "us",
 		0, "", "VI", filepath.Join(filepath.Dir(self), "tuigo-settings"),
 		"", "", "0.0.9", "",
 	)

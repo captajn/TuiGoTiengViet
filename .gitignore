@@ -43,6 +43,8 @@ tools/
 # README exception
 !README.md
 !/AGENTS.md
+!/CONTRIBUTING.md
+!/SECURITY.md
 
 # Local UI reference images
 assets/ui-concept-*.jpg

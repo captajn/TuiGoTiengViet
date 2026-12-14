@@ -23,6 +23,20 @@
 
 Windows có app portable; Android và iOS có app cài đặt cùng bàn phím; macOS tích hợp InputMethodKit; Linux tích hợp IBus. Không cần tài khoản để gõ.
 
+## Tải về
+
+Tệp cài đặt nằm ở [trang Releases](https://github.com/captajn/TuiGoTiengViet/releases). Chọn bản mới nhất cho nền tảng của bạn:
+
+| Nền tảng | Tệp | Ghi chú |
+| --- | --- | --- |
+| Windows | `tuigo.exe`, `tuigo-x64.zip`, `tuigo-arm64.zip` | Portable, không cần cài đặt |
+| Android | `tuigo-vX.Y.Z.apk` | Android 8.0+; bản release ký bằng khoá của dự án |
+| iOS / iPadOS | `tuigo-vX.Y.Z.ipa` | IPA chưa ký; phải ký/provision trước khi cài |
+| macOS | `tuigo-vX.Y.Z-macos-universal.dmg` | macOS 12+ (Universal); ký ad-hoc, không qua notarization |
+| Linux | `fcitx5-tuigo_*.deb`, `fcitx5-tuigo-*.rpm`, hoặc `linux/install.sh` | IBus hoặc addon fcitx5 |
+
+Không phải release nào cũng có đủ mọi tệp. Mô tả của từng release ghi rõ phần nào đã ký và phần nào chưa được kiểm chứng trên thiết bị thật.
+
 ## Nền tảng
 
 | Nền tảng | Thành phần | Yêu cầu từ source |
@@ -206,3 +220,15 @@ linux/        IBus engine, cài đặt Fyne và script cài/gỡ
 scripts/      Kiểm tra, metadata và đóng gói
 assets/       Logo và hình tham khảo
 ~~~
+
+## Giấy phép và ghi công
+
+Phát hành theo **GNU General Public License v3.0 hoặc mới hơn** (`GPL-3.0-or-later`) — xem [LICENSE](LICENSE).
+
+Engine là bản port sang Go, Kotlin và Swift của **UniKey `ukengine`**, Copyright (C) 2000–2005 Pham Kim Long, phát hành theo GNU Lesser General Public License v2.0 hoặc mới hơn (`LGPL-2.0-or-later`). Các bảng dữ liệu trong `app/engine/tables.go`, `android/engine/.../Tables.kt` và `ios/Sources/TuiGoEngine/Tables.swift` được port nguyên văn từ `ukengine.cpp`, `inputproc.cpp` và dữ liệu `vnconv`; phần logic tương ứng nằm ở `lexi.go`, `Lexi.kt`, `Lexi.swift`.
+
+LGPL-2.0-or-later cho phép chọn phiên bản LGPL mới hơn, và LGPL-3.0 tương thích với GPL-3.0 — vì vậy phần engine được phát hành lại theo `GPL-3.0-or-later`, cùng giấy phép với toàn repo.
+
+Ngoài ra: addon `fcitx5/` theo `GPL-3.0-or-later`; chế độ Sen lấy cảm hứng từ **Gõ Sen** của Ngó Sen; logo và hình ảnh trong `assets/` do tác giả dự án cung cấp.
+
+Đóng góp qua pull request được hiểu là phát hành theo cùng giấy phép này; xem [CONTRIBUTING.md](CONTRIBUTING.md) và [SECURITY.md](SECURITY.md).

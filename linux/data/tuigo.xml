@@ -3,7 +3,7 @@
      install root (default ~/.local/lib/tuigo for user installs). -->
 <component>
 	<name>org.freedesktop.IBus.TuiGo</name>
-	<license>GPL-3.0-only</license>
+	<license>GPL-3.0-or-later</license>
 	<exec>@PREFIX@/tuigo-ibus --ibus</exec>
 	<version>0.0.9</version>
 	<author>Tui Go</author>
@@ -14,7 +14,7 @@
 			<longname>Tui Gõ (Vietnamese)</longname>
 			<description>Bộ gõ tiếng Việt — Telex, VNI, VIQR</description>
 			<language>vi</language>
-			<license>GPL-3.0-only</license>
+			<license>GPL-3.0-or-later</license>
 			<author>Tui Go</author>
 			<icon>@PREFIX@/logo.jpg</icon>
 			<layout>us</layout>
