@@ -10,11 +10,23 @@
 </p>
 
 <p align="center">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue"></a>
+  <a href="https://github.com/captajn/TuiGoTiengViet/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/captajn/TuiGoTiengViet/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/captajn/TuiGoTiengViet/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/captajn/TuiGoTiengViet/total?label=downloads"></a>
+</p>
+
+<p align="center">
+  <em>English:</em> offline Vietnamese input method for Windows, macOS, Linux, Android and iOS —
+  one engine in Go, Kotlin and Swift. <a href="README.en.md"><strong>Full English README →</strong></a>
+</p>
+
+<p align="center">
   <a href="#nền-tảng">Nền tảng</a> ·
   <a href="#tính-năng">Tính năng</a> ·
   <a href="#quyền-riêng-tư-và-dữ-liệu">Quyền riêng tư</a> ·
   <a href="#cài-đặt-và-build">Cài đặt / Build</a> ·
   <a href="#kiểm-chứng">Kiểm chứng</a> ·
+  <a href="README.en.md">English</a> ·
   <a href="ROADMAP.md">Roadmap</a>
 </p>
 
@@ -23,6 +35,17 @@
 **Tui Gõ** xử lý tiếng Việt ngay trên máy hoặc điện thoại của bạn. Engine được port từ UniKey/x-unikey sang Go, Kotlin và Swift; mỗi nền tảng dùng giao diện và cơ chế bàn phím native.
 
 Windows có app portable; Android và iOS có app cài đặt cùng bàn phím; macOS tích hợp InputMethodKit; Linux tích hợp IBus. Không cần tài khoản để gõ.
+
+## Gõ thử
+
+~~~text
+Telex   tieengs        →  tiếng
+        xin chaof      →  xin chào
+        nguwowif       →  người
+VNI     vie6t5 nam     →  việt nam
+~~~
+
+Các cặp chuỗi trên được chính test của engine kiểm chứng (`app/engine/engine_test.go`).
 
 ## Tải về
 
@@ -48,7 +71,7 @@ Không phải release nào cũng có đủ mọi tệp. Mô tả của từng re
 | macOS | InputMethodKit + cài đặt SwiftUI | macOS 12+; Xcode và XcodeGen khi build |
 | Linux | Engine IBus hoặc addon fcitx5 (Sen, không preedit) + cài đặt Fyne | IBus hoặc fcitx5; Go 1.23+ và thư viện GL/X11 khi build GUI |
 
-[Bản phát hành](https://github.com/captajn/TuiGoTiengViet/releases) · [Build trên GitHub Actions](https://github.com/captajn/TuiGoTiengViet/actions)
+[Bản phát hành](https://github.com/captajn/TuiGoTiengViet/releases) · [Changelog](CHANGELOG.md) · [Build trên GitHub Actions](https://github.com/captajn/TuiGoTiengViet/actions)
 
 Source có đủ năm nền tảng. Bản tải sẵn, chữ ký và kết quả kiểm thử phụ thuộc từng release/run; có source hoặc build thành công không đồng nghĩa đã kiểm tra giao diện trên mọi thiết bị.
 

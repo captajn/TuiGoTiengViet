@@ -1,0 +1,53 @@
+name: Feature request
+description: Đề xuất tính năng, tùy chọn mới hoặc cải thiện trải nghiệm gõ.
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Nền tảng liên quan
+      options:
+        - Tất cả
+        - Windows
+        - Android
+        - iOS / iPadOS
+        - macOS
+        - Linux (IBus)
+        - Linux (fcitx5 addon)
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Vấn đề đang gặp
+      description: Bạn đang cố làm gì, và điều gì cản trở? Ưu tiên mô tả tình huống thật thay vì giải pháp.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Đề xuất
+      description: Nếu bạn đã có ý tưởng cụ thể, mô tả ở đây. Nêu rõ nó có ảnh hưởng tới quyền riêng tư (log, mạng, clipboard) hay không.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Cách khác đã thử
+      description: Cách bạn đang xử lý tạm, hoặc tính năng tương tự ở bộ gõ khác.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Ràng buộc của dự án
+      options:
+        - label: Tính năng này không cần gửi nội dung gõ ra khỏi thiết bị.
+          required: true
+        - label: Tôi đã đọc CONTRIBUTING.md.
+          required: true

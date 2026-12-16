@@ -42,10 +42,14 @@ tools/
 
 # README exception
 !README.md
+!/README.en.md
+!/CHANGELOG.md
 !/AGENTS.md
 !/CONTRIBUTING.md
 !/SECURITY.md
 !/ROADMAP.md
+!/.github/*.md
+!/.github/ISSUE_TEMPLATE/*.md
 
 # Local UI reference images
 assets/ui-concept-*.jpg

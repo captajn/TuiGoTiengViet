@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Báo lỗi bảo mật (không mở issue công khai)
+    url: https://github.com/captajn/TuiGoTiengViet/blob/main/SECURITY.md
+    about: Đọc SECURITY.md để biết cách báo lỗ hổng riêng tư.
+  - name: Hướng dẫn đóng góp
+    url: https://github.com/captajn/TuiGoTiengViet/blob/main/CONTRIBUTING.md
+    about: Cách build, chạy test và gửi pull request.
+  - name: Lộ trình 90 ngày
+    url: https://github.com/captajn/TuiGoTiengViet/blob/main/ROADMAP.md
+    about: Những gì đang được ưu tiên tiếp theo.

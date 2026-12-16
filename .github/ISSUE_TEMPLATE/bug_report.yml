@@ -1,0 +1,76 @@
+name: Bug report
+description: Báo lỗi gõ sai, crash, hoặc hành vi lạ trên một nền tảng.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã bỏ thời gian báo lỗi. Vui lòng **không** dán nội dung bạn đã gõ
+        (mật khẩu, tin nhắn riêng) — chỉ cần từ/chuỗi tối thiểu tái hiện được lỗi.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Nền tảng
+      options:
+        - Windows
+        - Android
+        - iOS / iPadOS
+        - macOS
+        - Linux (IBus)
+        - Linux (fcitx5 addon)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Phiên bản
+      description: Tên file tải về hoặc tag release (ví dụ `v0.1.6`, `mobile-v0.2.1`, `macos-v0.1.0`), hoặc commit nếu tự build.
+      placeholder: v0.1.6
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Hệ điều hành
+      placeholder: Windows 11 23H2 / Android 14 / macOS 14.4 / Ubuntu 24.04
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Cách tái hiện
+      description: Từng bước, càng ngắn càng tốt.
+      placeholder: |
+        1. Kiểu gõ Telex
+        2. Gõ "tieengs"
+        3. Nhận được "tiếng" nhưng con trỏ nhảy về đầu dòng
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Kết quả mong đợi
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Kết quả thực tế
+      description: Kèm ảnh/GIF nếu có. Log của ứng dụng đích (nếu có) cũng hữu ích.
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Thông tin thêm
+      description: Ứng dụng đích, kiểu gõ, có bật macro/loại trừ ứng dụng không, v.v.
+    validations:
+      required: false
