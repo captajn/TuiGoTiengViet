@@ -1,0 +1,25 @@
+# Normalize line endings so builds and gofmt behave the same on every host.
+* text=auto
+
+*.go     text eol=lf
+*.md     text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.json   text eol=lf
+*.swift  text eol=lf
+*.kt     text eol=lf
+*.kts    text eol=lf
+*.sh     text eol=lf
+
+*.ps1    text eol=crlf
+*.bat    text eol=crlf
+*.cmd    text eol=crlf
+
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.ico    binary
+*.icns   binary
+*.keystore binary
+*.jks    binary
