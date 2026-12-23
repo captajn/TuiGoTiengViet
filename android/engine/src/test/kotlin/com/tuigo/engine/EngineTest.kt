@@ -262,6 +262,29 @@ class EngineTest {
     }
 
     @Test
+    fun macroRespectsVietKeyOff() {
+        val e = newEngine(Options().apply { macroEnabled = 1 })
+        e.macStore.addItem("vn:Viet Nam")
+        e.setVietKey(false)
+        val d = DocSim()
+        d.typeKeys(e, "vn ")
+        assertEquals("vn ", d.toString())
+
+        val always = newEngine(Options().apply { macroEnabled = 1; alwaysMacro = 1 })
+        always.macStore.addItem("vn:Viet Nam")
+        always.setVietKey(false)
+        val d2 = DocSim()
+        d2.typeKeys(always, "vn ")
+        assertEquals("Viet Nam ", d2.toString())
+    }
+
+    @Test
+    fun keymapRejectsNonAsciiKeyNames() {
+        val map = parseKeyMap("ă=Roof-A\n中=Tone1\na=Roof-A")
+        assertEquals(VneRoofA, map['a'.code])
+    }
+
+    @Test
     fun macroReloadAndUnicode() {
         val e = newEngine(Options().apply { macroEnabled = 1 })
         e.loadMacroText("\uFEFF; danh sách\nko:không 😀\nmail:a:b@example.com")

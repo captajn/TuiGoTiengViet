@@ -14,9 +14,13 @@ package com.tuigo.engine
 class HostTextTracker(private val limit: Int = 64) {
     private var tail = ""
     private var known = false
+    private var readable = true
 
     /** The window of text needed to verify [tail] against the host. */
     val windowSize: Int get() = limit
+
+    /** False when the last host read was null or obviously incomplete. */
+    val hostTextReadable: Boolean get() = readable
 
     /** Forget the expected tail without treating the next read as a change. */
     fun reset() {
@@ -24,13 +28,21 @@ class HostTextTracker(private val limit: Int = 64) {
         known = false
     }
 
+    /** Start tracking a fresh word whose expected tail is empty. */
+    fun startFresh() {
+        tail = ""
+        known = true
+    }
+
     /** Seed from the host field, for example when the keyboard is shown. A
      *  null reading means the field hides its text, so stay unknown. */
     fun adopt(hostBeforeCursor: String?) {
         if (hostBeforeCursor == null) {
+            readable = false
             reset()
             return
         }
+        readable = true
         tail = hostBeforeCursor.takeLast(limit)
         known = true
     }
@@ -50,8 +62,26 @@ class HostTextTracker(private val limit: Int = 64) {
      * A null reading means the field does not expose its text (password or a
      * restricted web field), so it must not reset the engine.
      */
-    fun sync(hostBeforeCursor: String?): Boolean {
-        if (hostBeforeCursor == null) return false
+    fun sync(hostBeforeCursor: String?, hostCursor: Int = -1): Boolean {
+        if (hostBeforeCursor == null) {
+            readable = false
+            return false
+        }
+        // When fewer than `limit` units come back, the result should equal
+        // the cursor position. A shorter reading means the host returned
+        // stale/incomplete text, not that the field became empty. Treating it
+        // as authoritative would restart the engine on every key.
+        if (hostCursor >= 0 && hostBeforeCursor.length < limit &&
+            hostBeforeCursor.length != hostCursor
+        ) {
+            readable = false
+            return false
+        }
+        if (hostCursor < 0 && hostBeforeCursor.isEmpty() && tail.isNotEmpty()) {
+            readable = false
+            return false
+        }
+        readable = true
         if (!known) {
             adopt(hostBeforeCursor)
             return false

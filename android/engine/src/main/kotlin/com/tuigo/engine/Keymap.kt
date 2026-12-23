@@ -57,6 +57,7 @@ internal fun parseKeyMap(text: String): IntArray {
         if (name.length != 1) continue
         val action = ukEvLabels[value] ?: continue
         val c = name[0].code
+        if (c !in keyMap.indices) continue
         if (c in assigned) continue // already assigned, don't accept this map
         keyMap[c] = action
         assigned.add(c)

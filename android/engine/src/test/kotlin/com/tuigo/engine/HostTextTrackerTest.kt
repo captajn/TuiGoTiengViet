@@ -27,8 +27,30 @@ class HostTextTrackerTest {
         val tracker = HostTextTracker()
         tracker.adopt("chinh")
         assertFalse(tracker.sync(null), "hidden host text must not reset the engine")
+        assertFalse(tracker.hostTextReadable)
         tracker.committed(3, "ính")
         assertFalse(tracker.sync(null))
+    }
+
+    @Test
+    fun incompleteReadingIsNotAnExternalChange() {
+        val tracker = HostTextTracker()
+        tracker.adopt("chinh")
+        assertFalse(tracker.sync("", hostCursor = 5), "empty text with a non-zero cursor is incomplete")
+        assertFalse(tracker.hostTextReadable)
+        tracker.committed(3, "ính")
+        assertFalse(tracker.sync("", hostCursor = 5))
+        assertFalse(tracker.sync("chính", hostCursor = 5), "a complete reading matches again")
+        assertTrue(tracker.hostTextReadable)
+    }
+
+    @Test
+    fun realDeletionToEmptyIsDetected() {
+        val tracker = HostTextTracker()
+        tracker.adopt("chinh")
+        assertTrue(tracker.sync("", hostCursor = 0))
+        assertTrue(tracker.hostTextReadable)
+        assertFalse(tracker.sync("", hostCursor = 0))
     }
 
     @Test

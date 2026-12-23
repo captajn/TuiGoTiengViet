@@ -153,9 +153,15 @@ object Prefs {
             val scaled = if (v in 2..30) v * 10 else 100
             p.edit().putInt(KEY_HOLD_DEL_SENS, scaled)
                 .putBoolean("hold_del_sens_v2", true).apply()
-            return scaled
+            return scaled.coerceIn(1, 150)
         }
         return v.coerceIn(1, 150)
+    }
+    fun setHoldDelSensTenths(ctx: Context, tenths: Int) {
+        get(ctx).edit()
+            .putInt(KEY_HOLD_DEL_SENS, tenths.coerceIn(1, 150))
+            .putBoolean("hold_del_sens_v2", true)
+            .apply()
     }
     fun holdDelSensDp(ctx: Context): Float = holdDelSensTenths(ctx) / 10f
     fun haptic(ctx: Context): Boolean = get(ctx).getBoolean(KEY_HAPTIC, true)

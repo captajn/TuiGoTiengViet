@@ -30,7 +30,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew :engine:test :app:assembleDebug :app:lintDebug --console=plain
+          ./gradlew :engine:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --console=plain
       - uses: actions/upload-artifact@v4
         with:
           name: android-fix-debug-apk

@@ -56,8 +56,11 @@ def check(root):
                     failures.append(f"{path.relative_to(root)}:{number}: network client in input app")
         print(f"{platform}: checked {len(files)} product files")
     manifest = ET.parse(root / "android/app/src/main/AndroidManifest.xml").getroot()
-    permissions = [node.get("{http://schemas.android.com/apk/res/android}name")
-                   for node in manifest.findall("uses-permission")]
+    permissions = [
+        node.get("{http://schemas.android.com/apk/res/android}name")
+        for tag in ("uses-permission", "uses-permission-sdk-23")
+        for node in manifest.findall(tag)
+    ]
     if "android.permission.INTERNET" in permissions:
         failures.append("Android manifest requests INTERNET")
     application = manifest.find("application")

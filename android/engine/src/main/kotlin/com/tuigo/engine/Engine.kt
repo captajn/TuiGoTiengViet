@@ -124,6 +124,11 @@ class Engine {
 
     fun resetBuf() = reset()
 
+    /** Macros expand in Vietnamese mode, or in English mode only when the
+     *  host explicitly enables AlwaysMacro. */
+    private fun macroActive(): Boolean =
+        opts.macroEnabled != 0 && (vietKey || opts.alwaysMacro != 0)
+
     fun pass(keyCode: Int) {
         val ev = input.keyCodeToEvent(keyCode)
         processAppend(ev)
@@ -860,7 +865,7 @@ class Engine {
         when (ev.chType) {
             UkcReset -> {
                 if (ev.keyCode == EnterChar) {
-                    if (opts.macroEnabled != 0 && macroMatch(ev)) {
+                    if (macroActive() && macroMatch(ev)) {
                         return 1
                     }
                 }
@@ -1600,7 +1605,7 @@ class Engine {
 
     // --------------------------------------------------
     private fun processWordEnd(ev: KeyEvent): Int {
-        if (opts.macroEnabled != 0 && macroMatch(ev)) {
+        if (macroActive() && macroMatch(ev)) {
             return 1
         }
 

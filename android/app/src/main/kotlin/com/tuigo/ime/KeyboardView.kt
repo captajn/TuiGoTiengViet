@@ -49,6 +49,8 @@ class KeyboardView @JvmOverloads constructor(
         fun onSelectMove(dir: Int, count: Int) {}
         /** Commit the current selection — delete whatever is highlighted. */
         fun onSelectDelete() {}
+        /** Cancel an in-flight swipe selection without deleting it. */
+        fun onSelectCancel() {}
         fun onHideKeyboard() {}
         fun onCursorMove(delta: Int) {}
     }
@@ -990,7 +992,7 @@ class KeyboardView @JvmOverloads constructor(
                         delUpPending = false
                         listener?.onDelete()
                     }
-                    cancelPress()
+                    abortPress()
                 }
                 downPointerId = ev.getPointerId(idx)
                 edgeSwipeSide = edgeSideOf(ev.getX(idx))
@@ -1013,7 +1015,7 @@ class KeyboardView @JvmOverloads constructor(
                     edgeSwipeSide = 0
                 }
             }
-            MotionEvent.ACTION_CANCEL -> { edgeSwipeSide = 0; cancelPress() }
+            MotionEvent.ACTION_CANCEL -> { edgeSwipeSide = 0; abortPress() }
         }
         return true
     }
@@ -1026,10 +1028,28 @@ class KeyboardView @JvmOverloads constructor(
      *  stale window width made every touch count as an edge swipe. */
     private fun edgeSideOf(x: Float): Int {
         if (!oneHandedEnabled) return 0
-        if (oneHandedSide != 0) return activeSide(x)
         if (x <= edgeZonePx) return -1
         if (x >= width - edgeZonePx) return 1
+        if (oneHandedSide != 0) return emptySideAt(x)
         return 0
+    }
+
+    /** Side of x that no drawn key occupies, or 0 when x is over the keys. */
+    private fun emptySideAt(x: Float): Int {
+        if (keys.isEmpty()) return 0
+        var left = Float.MAX_VALUE
+        var right = -Float.MAX_VALUE
+        for (k in keys) {
+            if (k.spec.code == K.SPACER) continue
+            left = minOf(left, k.rect.left)
+            right = maxOf(right, k.rect.right)
+        }
+        if (left == Float.MAX_VALUE || right <= left) return 0
+        return when {
+            x > right -> 1
+            x < left -> -1
+            else -> 0
+        }
     }
 
     private fun toggleOneHanded(side: Int) {
@@ -1041,6 +1061,7 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun onDown(x: Float, y: Float) {
         val key = hit(x, y) ?: return
+        if (key.spec.code != K.SHIFT) shiftTapTime = 0
         pressConsumed = false
         pressed = key
         downX = x
@@ -1087,7 +1108,7 @@ class KeyboardView @JvmOverloads constructor(
             val dx = x - edgeSwipeX
             if (dy > edgeSwipeTrigger && abs(dy) > abs(dx) * 1.3f) {
                 edgeSwipeSide = 0
-                cancelPress()
+                abortPress()
                 toggleOneHanded(activeSide(x))
                 return
             }
@@ -1159,11 +1180,22 @@ class KeyboardView @JvmOverloads constructor(
             handler.removeCallbacks(spaceLongPress)
             handler.removeCallbacks(hintLongPress)
             delUpPending = false
-            if (key?.spec?.code == K.DEL) {
+            if (key?.spec?.code == K.SPACE) {
+                // Rolling onto Space must not reuse the previous gesture's
+                // down coordinates, or the next move can jump the caret.
+                spaceLongFired = false
+                spaceSliding = false
+                spaceDownX = x
+                spaceDownY = y
+                spaceLastStepX = x
+                handler.postDelayed(spaceLongPress, 550)
+            } else if (key?.spec?.code == K.DEL) {
                 // Rolling onto Backspace from another key: rebase the swipe
-                // origin so a stale coordinate can't insta-trigger select.
+                // origin and owe one delete on release, like a normal tap.
                 delSelectDownX = x
                 delSelectLastX = x
+                delSelecting = false
+                delUpPending = true
                 handler.postDelayed(repeatDelete, 400)
             }
             else if (key?.spec?.longPressChar != null) handler.postDelayed(hintLongPress, 450)
@@ -1213,8 +1245,13 @@ class KeyboardView @JvmOverloads constructor(
         invalidate()
     }
 
-    override fun onDetachedFromWindow() {
+    private fun abortPress() {
+        if (delSelecting) listener?.onSelectCancel()
         cancelPress()
+    }
+
+    override fun onDetachedFromWindow() {
+        abortPress()
         hideOverlayPopup()
         super.onDetachedFromWindow()
     }
@@ -1249,17 +1286,24 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private fun dispatch(key: Key) {
+        if (key.spec.code != K.SHIFT) shiftTapTime = 0
         when (key.spec.code) {
             K.SHIFT -> {
                 val now = SystemClock.uptimeMillis()
+                val doubleTap = shiftTapTime != 0L && now - shiftTapTime < 350
                 if (capsLock) {
                     capsLock = false; shifted = false; manualShift = false
-                } else if (shifted && now - shiftTapTime < 350) {
-                    capsLock = true; manualShift = false
+                    shiftTapTime = 0
+                } else if (doubleTap) {
+                    capsLock = true; shifted = true; manualShift = false
+                    shiftTapTime = now
+                } else if (shifted) {
+                    shifted = false; manualShift = true
+                    shiftTapTime = now
                 } else {
-                    shifted = !shifted; manualShift = true
+                    shifted = true; manualShift = true
+                    shiftTapTime = now
                 }
-                shiftTapTime = if (shifted || capsLock) now else 0
                 listener?.onShiftChanged(shifted, capsLock)
             }
             K.DEL, K.SPACER -> {} // delete fires on down/repeat
@@ -1300,6 +1344,6 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun currentLabel(spec: KeySpec): String =
         if (shifted && spec.label.length == 1 && spec.label[0].isLetter())
-            spec.label.uppercase()
+            spec.label[0].uppercaseChar().toString()
         else spec.label
 }

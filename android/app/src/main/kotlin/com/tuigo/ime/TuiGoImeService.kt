@@ -181,6 +181,10 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
      *  only reset when the real text before the cursor stops matching. */
     private val hostText = HostTextTracker()
 
+    /** Set by a non-echo onUpdateSelection. Used only as a fallback when the
+     *  host does not expose readable text before the cursor. */
+    private var selectionMovedExternally = false
+
     /** Pending "double space -> ." state. */
     private var spaceAt = 0L
     private var spacePending = false
@@ -227,7 +231,14 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
      * Only a genuine host change restarts the engine.
      */
     private fun syncEngineWithHost(ic: InputConnection) {
-        if (!hostText.sync(hostTextBeforeCursor(ic))) return
+        val hostChanged = hostText.sync(hostTextBeforeCursor(ic), selStart)
+        val selectionChanged = selectionMovedExternally
+        selectionMovedExternally = false
+        // If the field hides or truncates its text, cursor callbacks are the
+        // only external-change signal left. With readable text, prefer the
+        // content comparison because those callbacks can be stale echoes.
+        val externalSelection = selectionChanged && !hostText.hostTextReadable
+        if (!hostChanged && !externalSelection) return
         engine.resetBuf()
         spacePending = false
         expectedSel = if (selStart >= 0) selStart else -1
@@ -235,8 +246,8 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun syncActiveSubtype() {
-        val subtype = Prefs.syncSystemSubtype(this) ?: return
         if (Build.VERSION.SDK_INT >= 28) {
+            val subtype = Prefs.subtypeForMethod(Prefs.inputMethod(this))
             try {
                 val imm = getSystemService(InputMethodManager::class.java) ?: return
                 if (imm.currentInputMethodSubtype?.hashCode() != subtype.hashCode()) {
@@ -353,11 +364,15 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         renderSuggestionStrip()
         engine.resetBuf()
         hostText.reset()
+        selectionMovedExternally = false
         ownSelEchoes.clear()
         selStart = info?.initialSelStart ?: -1
         selEnd = info?.initialSelEnd ?: -1
         expectedSel = if (selStart >= 0 && selEnd >= 0) minOf(selStart, selEnd) else selEnd
         if (expectedSel >= 0) ownSelEchoes.add(expectedSel)
+        currentInputConnection?.let { ic ->
+            hostText.sync(hostTextBeforeCursor(ic), selStart)
+        }
         spacePending = false
         keyboard.resetManualShift()
         updateAutoCapitalization()
@@ -381,6 +396,15 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (::keyboard.isInitialized) {
+            val theme = KeyboardThemes.current(this)
+            if (keyboard.theme != theme) keyboard.theme = theme
+            suggestionScroll?.setBackgroundColor(theme.bg)
+            renderedClipKey = null
+            renderedHistoryOn = false
+            renderedTheme = null
+            renderSuggestionStrip()
+        }
         applySystemBarTheme()
     }
 
@@ -400,6 +424,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         spacePopup?.dismiss()
         engine.resetBuf()
         hostText.reset()
+        selectionMovedExternally = false
         ownSelEchoes.clear()
         expectedSel = -1
         selStart = -1
@@ -417,6 +442,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         selEnd = newSelEnd
         if (delSelecting) return // echo of our own setSelection — keep tracking
         if (newSelStart != newSelEnd) {
+            selectionMovedExternally = true
             ownSelEchoes.clear()
             expectedSel = minOf(newSelStart, newSelEnd)
             // Not produced by the swipe-Backspace select — drop our tracking.
@@ -438,6 +464,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
                 // engine itself is resynchronised from the host text before
                 // the next key, because these callbacks can be stale or
                 // intermediate inside our own delete/commit batch.
+                selectionMovedExternally = true
                 ownSelEchoes.clear()
                 expectedSel = newSelStart
             }
@@ -459,7 +486,8 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         }
         if (hasSelection) {
             engine.resetBuf()
-            hostText.reset()
+            hostText.startFresh()
+            selectionMovedExternally = false
             spacePending = false
             if (selStart >= 0 && selEnd >= 0) {
                 val anchor = minOf(selStart, selEnd)
@@ -470,7 +498,11 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         }
 
         if (isRestrictedField(ei)) {
+            engine.resetBuf()
+            hostText.startFresh()
+            selectionMovedExternally = false
             ic.commitText(ch.toString(), 1)
+            hostText.committed(0, ch.toString())
             bumpExpected(1)
             spacePending = false
             scheduleAutoCapitalizationUpdate()
@@ -542,7 +574,8 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         }
         if (hasSelection) {
             engine.resetBuf()
-            hostText.reset()
+            hostText.startFresh()
+            selectionMovedExternally = false
             ic.commitText("", 1)
             if (selStart >= 0 && selEnd >= 0) {
                 val anchor = minOf(selStart, selEnd)
@@ -551,6 +584,15 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
                 selEnd = anchor
                 expectEcho(anchor)
             }
+            scheduleAutoCapitalizationUpdate()
+            return
+        }
+        if (isRestrictedField(currentInputEditorInfo)) {
+            engine.resetBuf()
+            hostText.startFresh()
+            selectionMovedExternally = false
+            ic.deleteSurroundingText(1, 0)
+            bumpExpected(-1)
             scheduleAutoCapitalizationUpdate()
             return
         }
@@ -572,7 +614,8 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
     override fun onSelectMove(dir: Int, count: Int) {
         val ic = currentInputConnection ?: return
         engine.resetBuf()
-        hostText.reset()
+        hostText.startFresh()
+        selectionMovedExternally = false
         spacePending = false
         if (selectAnchor < 0 || selectEdge < 0) {
             // First step: anchor = current cursor position.
@@ -612,13 +655,20 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         if (selected) onDelete()
     }
 
+    override fun onSelectCancel() {
+        selectAnchor = -1
+        selectEdge = -1
+        delSelecting = false
+    }
+
     override fun onEnter() {
         selectAnchor = -1
         selectEdge = -1
         dismissCurrentClipSuggestion()
         spacePending = false
         engine.resetBuf()
-        hostText.reset()
+        hostText.startFresh()
+        selectionMovedExternally = false
         if (!sendDefaultEditorAction(true)) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         }
@@ -675,7 +725,8 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
     override fun onCursorMove(delta: Int) {
         currentInputConnection ?: return
         engine.resetBuf()
-        hostText.reset()
+        hostText.startFresh()
+        selectionMovedExternally = false
         spacePending = false
         sendDownUpKeyEvents(if (delta < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
     }
@@ -951,7 +1002,8 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         dismissedClipStamp = cand.stamp
         dismissedClipText = cand.key
         engine.resetBuf()
-        hostText.reset()
+        hostText.startFresh()
+        selectionMovedExternally = false
         spacePending = false
         if (cand.imageUri != null) {
             val committed = try {
@@ -1261,7 +1313,8 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
     private fun pasteClipEntry(entry: ClipboardHistory.Entry) {
         clipPanel?.dismiss()
         engine.resetBuf()
-        hostText.reset()
+        hostText.startFresh()
+        selectionMovedExternally = false
         spacePending = false
         val ic = currentInputConnection ?: return
         if (entry.image != null) {
@@ -1409,7 +1462,9 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
             justifyContent = JustifyContent.CENTER
             alignItems = com.google.android.flexbox.AlignItems.CENTER
         }
-        if (Prefs.clipboardHistory(this) && ClipboardHistory.hasEntries(this)) {
+        if (!isPasswordField(currentInputEditorInfo) &&
+            Prefs.clipboardHistory(this) && ClipboardHistory.hasEntries(this)
+        ) {
             val historyChip = buildHistoryChip()
             historyChip.layoutParams = FlexboxLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1476,7 +1531,8 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         if (hasInlineSuggestions) return
         val clipCand = currentClipCandidate()
         activeClipCandidate = clipCand
-        val showHistory = Prefs.clipboardHistory(this) && ClipboardHistory.hasEntries(this)
+        val showHistory = !isPasswordField(currentInputEditorInfo) &&
+            Prefs.clipboardHistory(this) && ClipboardHistory.hasEntries(this)
         if (clipCand == null && !showHistory) {
             renderedClipKey = null
             renderedHistoryOn = false
@@ -1583,6 +1639,9 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         if (info == null) return false
         val klass = info.inputType and InputType.TYPE_MASK_CLASS
         val variation = info.inputType and InputType.TYPE_MASK_VARIATION
+        if (klass == InputType.TYPE_CLASS_NUMBER) {
+            return variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
         return klass == InputType.TYPE_CLASS_TEXT &&
             (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
              variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
