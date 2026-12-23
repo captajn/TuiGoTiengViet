@@ -94,6 +94,7 @@ class KeyboardView @JvmOverloads constructor(
         symbolLevel = 0
         rows = currentRows()
         relayout()
+        requestLayout()
     }
 
     /** Edge swipe down packs all keys to one side for one-handed typing.
