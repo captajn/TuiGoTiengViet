@@ -12,7 +12,7 @@ type Engine interface {
 	Backspace() Result
 	Reset()
 	SetCapsState(shift, caps bool)
-	SetVietKey(on bool) // off = pass-through, macros still expand
+	SetVietKey(on bool) // off = pass-through; macros expand only with AlwaysMacro
 	SetInputMethod(im int)
 	SetOptions(o Options)
 	GetOptions() Options
