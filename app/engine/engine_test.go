@@ -174,6 +174,26 @@ func TestEscapeW(t *testing.T) {
 	}
 }
 
+func TestDoubleWCaseInsensitiveUndo(t *testing.T) {
+	cases := []struct {
+		keys string
+		want string
+	}{
+		{"ww", "w"},
+		{"Ww", "W"},
+		{"wW", "w"},
+		{"WW", "W"},
+	}
+	for _, tc := range cases {
+		e := newEngine(defaultOpts)
+		d := &docSim{}
+		d.typeKeys(e, tc.keys)
+		if got := d.String(); got != tc.want {
+			t.Errorf("double W %q: got %q, want %q", tc.keys, got, tc.want)
+		}
+	}
+}
+
 func TestVni(t *testing.T) {
 	e := newEngine(defaultOpts)
 	e.SetInputMethod(ImVni)

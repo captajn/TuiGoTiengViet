@@ -154,13 +154,31 @@ class EngineTest {
     }
 
     @Test
-    fun autoCapWStaysLatin() {
+    fun autoCapWStaysVietnamese() {
+        // Auto-capitalization sends an uppercase W with Shift state. It must
+        // still be Telex ư, not a literal Latin W.
         val e = newEngine(defaultOpts)
         e.shiftPressed = true
-        e.autoCapShifted = true
         val d = DocSim()
         d.feed(e, 'W')
-        assertEquals("W", d.toString())
+        assertEquals("Ư", d.toString())
+    }
+
+    @Test
+    fun doubleWUndoesCaseInsensitively() {
+        // The second W only removes the horn; the literal letter keeps the
+        // case of the first key.
+        for ((keys, want) in arrayOf(
+            "ww" to "w",
+            "Ww" to "W",
+            "wW" to "w",
+            "WW" to "W",
+        )) {
+            val e = newEngine(defaultOpts)
+            val d = DocSim()
+            d.typeKeys(e, keys)
+            assertEquals(want, d.toString(), "double W \"$keys\"")
+        }
     }
 
     @Test

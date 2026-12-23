@@ -868,7 +868,8 @@ func (e *Engine) processMapChar(ev *keyEvent) int {
 		if entry.caps != 0 {
 			prevSym = prevSym - 1
 		}
-		if prevSym == ev.vnSym {
+		if vnToLower(prevSym) == vnToLower(ev.vnSym) {
+			restoreKeyCode := entry.keyCode
 			if entry.form != VnwC {
 				var vStart, vEnd, curTonePos, newTonePos, tone int
 				var vs, newVs VowelSeq
@@ -898,6 +899,7 @@ func (e *Engine) processMapChar(ev *keyEvent) int {
 				e.current--
 			}
 			undo = true
+			ev.keyCode = restoreKeyCode
 		}
 	}
 
