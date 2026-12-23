@@ -205,7 +205,7 @@ func flipVietKeyForApp(app inputAppContext) bool {
 	// so an excluded app toggled on earlier returns to exclusion — without
 	// this it stays un-excluded for the whole session with no way back.
 	gPerAppViet = map[string]bool{}
-	gEngine.SetVietKey(gVietKey) // off: pass-through, macros still expand
+	gEngine.SetVietKey(gVietKey) // off: pass-through; macros need AlwaysMacro
 	return true
 }
 

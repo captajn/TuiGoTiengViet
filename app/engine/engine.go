@@ -967,12 +967,19 @@ func (e *Engine) processTelexW(ev *keyEvent) int {
 	return ret
 }
 
+// macroActive reports whether macro expansion should run. When Vietnamese
+// input is off (English mode / excluded app), macros only expand if the user
+// enabled "Expand macros even in English mode" (AlwaysMacro).
+func (e *Engine) macroActive() bool {
+	return e.opts.MacroEnabled != 0 && (e.vietKey || e.opts.AlwaysMacro != 0)
+}
+
 // ----------------------------------------------------------
 func (e *Engine) processAppend(ev *keyEvent) int {
 	switch ev.chType {
 	case UkcReset:
 		if ev.keyCode == EnterChar {
-			if e.opts.MacroEnabled != 0 && e.macroMatch(ev) {
+			if e.macroActive() && e.macroMatch(ev) {
 				return 1
 			}
 		}
@@ -1721,7 +1728,7 @@ func (e *Engine) restoreKeyStrokes() bool {
 
 // --------------------------------------------------
 func (e *Engine) processWordEnd(ev *keyEvent) int {
-	if e.opts.MacroEnabled != 0 && e.macroMatch(ev) {
+	if e.macroActive() && e.macroMatch(ev) {
 		return 1
 	}
 

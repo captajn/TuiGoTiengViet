@@ -286,6 +286,35 @@ func TestMacro(t *testing.T) {
 	}
 }
 
+func TestMacroRespectsVietKeyOff(t *testing.T) {
+	// VietKey off without AlwaysMacro: macros must NOT expand (space or Enter).
+	for _, keys := range []string{"vn ", "vn\r"} {
+		e := newEngine(&Options{MacroEnabled: 1})
+		e.macStore.addItem("vn:Viet Nam")
+		e.SetVietKey(false)
+		d := &docSim{}
+		d.typeKeys(e, keys)
+		if got := d.String(); got != keys {
+			t.Errorf("vn off, AlwaysMacro off, keys %q: got %q, want %q", keys, got, keys)
+		}
+	}
+
+	// AlwaysMacro on: macros still expand while Vietnamese input is off.
+	for _, tc := range []struct{ keys, want string }{
+		{"vn ", "Viet Nam "},
+		{"vn\r", "Viet Nam\r"},
+	} {
+		e := newEngine(&Options{MacroEnabled: 1, AlwaysMacro: 1})
+		e.macStore.addItem("vn:Viet Nam")
+		e.SetVietKey(false)
+		d := &docSim{}
+		d.typeKeys(e, tc.keys)
+		if got := d.String(); got != tc.want {
+			t.Errorf("vn off, AlwaysMacro on, keys %q: got %q, want %q", tc.keys, got, tc.want)
+		}
+	}
+}
+
 func TestTCVNConvert(t *testing.T) {
 	out := []uint16{'t', 'i', 0x1ebf, 'n', 'g'} // "tiếng" UTF-16
 	ConvertTCVN(out)
