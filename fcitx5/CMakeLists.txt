@@ -11,7 +11,8 @@
 cmake_minimum_required(VERSION 3.10)
 project(tuigo-fcitx5)
 
-set(CMAKE_CXX_STANDARD 17)
+# fcitx5 headers require C++20 (std::span, string_view::starts_with).
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_program(GO_EXECUTABLE go REQUIRED)
