@@ -581,7 +581,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardView.Listener
             return
         }
 
-        guard vietOn else {
+        guard vietOn || Prefs.alwaysMacro() else {
             proxy.insertText(String(ch))
             trackSpace(ch)
             rememberTail()

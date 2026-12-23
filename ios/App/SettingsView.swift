@@ -7,6 +7,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.keyModernStyle, store: Prefs.defaults) private var modernStyle = true
     @AppStorage(Prefs.keySpellCheck, store: Prefs.defaults) private var spellCheck = true
     @AppStorage(Prefs.keyMacro, store: Prefs.defaults) private var macro = true
+    @AppStorage(Prefs.keyAlwaysMacro, store: Prefs.defaults) private var alwaysMacro = false
     @AppStorage(Prefs.keyAutoNonVn, store: Prefs.defaults) private var autoNonVn = true
     @AppStorage(Prefs.keyAutoCapitalize, store: Prefs.defaults) private var autoCapitalize = true
     @AppStorage(Prefs.keyDoubleSpace, store: Prefs.defaults) private var doubleSpace = true
@@ -146,6 +147,7 @@ struct SettingsView: View {
                 tabContainer(outerHPad: outerHPad) {
                     GlassCard("Gõ tắt", subtitle: "Một từ ngắn, cả câu dài") {
                         Toggle("Bật gõ tắt", isOn: $macro)
+                        Toggle("Gõ tắt cả khi tắt Tiếng Việt", isOn: $alwaysMacro)
                         Text(macroSummary.isEmpty ? "Gõ ko rồi Space → không. Thêm từ của bạn trong danh sách gõ tắt." : macroSummary)
                             .font(.footnote).foregroundColor(GlassTheme.muted)
                             .fixedSize(horizontal: false, vertical: true)

@@ -45,6 +45,15 @@ class HostTextTrackerTest {
     }
 
     @Test
+    fun staleCursorWithMatchingTailStaysReadable() {
+        val tracker = HostTextTracker()
+        tracker.adopt("chinh")
+        assertFalse(tracker.sync("chinh", hostCursor = 3), "stale cursor must not reset a matching word")
+        assertTrue(tracker.hostTextReadable)
+        assertTrue(tracker.sync("chinhs", hostCursor = 6), "a complete mismatch still signals a host change")
+    }
+
+    @Test
     fun realDeletionToEmptyIsDetected() {
         val tracker = HostTextTracker()
         tracker.adopt("chinh")

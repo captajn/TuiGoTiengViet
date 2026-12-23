@@ -238,6 +238,30 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(d.string, "Viet Nam ")
     }
 
+    func testMacroAlwaysInEnglish() {
+        let opts = Options(); opts.macroEnabled = 1
+        let e = newEngine(opts)
+        e.macStore.addItem("vn:Viet Nam")
+        e.setVietKey(false)
+        let off = DocSim(); off.typeKeys(e, "vn ")
+        XCTAssertEqual(off.string, "vn ")
+        e.resetBuf()
+        e.setVietKey(false)
+        let alwaysOpts = Options(); alwaysOpts.macroEnabled = 1; alwaysOpts.alwaysMacro = 1
+        e.setOptions(alwaysOpts)
+        let on = DocSim(); on.typeKeys(e, "vn ")
+        XCTAssertEqual(on.string, "Viet Nam ")
+    }
+
+    func testDoubleWUndoCases() {
+        for (keys, want) in [("ww", "w"), ("Ww", "W"), ("wW", "w"), ("WW", "W")] {
+            let e = newEngine(defaultOpts())
+            let d = DocSim()
+            d.typeKeys(e, keys)
+            XCTAssertEqual(d.string, want, "double W \"\(keys)\"")
+        }
+    }
+
     func testMacroReloadAndUnicode() {
         let opts = Options(); opts.macroEnabled = 1
         let e = newEngine(opts)

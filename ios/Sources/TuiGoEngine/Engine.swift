@@ -126,6 +126,12 @@ public final class Engine {
 
     public func resetBuf() { reset() }
 
+    // Macros expand in Vietnamese mode, or in English mode only when the
+    // host explicitly enables AlwaysMacro.
+    private func macroActive() -> Bool {
+        opts.macroEnabled != 0 && (vietKey || opts.alwaysMacro != 0)
+    }
+
     public func pass(_ keyCode: Int) {
         var ev = input.keyCodeToEvent(keyCode)
         processAppend(&ev)
@@ -773,7 +779,8 @@ public final class Engine {
             if entry.caps != 0 {
                 prevSym -= 1
             }
-            if prevSym == ev.vnSym {
+            if vnToLower(prevSym) == vnToLower(ev.vnSym) {
+                let restoreKeyCode = entry.keyCode
                 if entry.form != VnwC {
                     let vEnd = current - entry.vOffset
                     let vs = buffer[vEnd].vseq()
@@ -800,6 +807,7 @@ public final class Engine {
                     current -= 1
                 }
                 undo = true
+                ev.keyCode = restoreKeyCode
             }
         }
 
@@ -867,7 +875,7 @@ public final class Engine {
         switch ev.chType {
         case UkcReset:
             if ev.keyCode == EnterChar {
-                if opts.macroEnabled != 0 && macroMatch(&ev) {
+                if macroActive() && macroMatch(&ev) {
                     return 1
                 }
             }
@@ -1592,7 +1600,7 @@ public final class Engine {
 
     // --------------------------------------------------
     private func processWordEnd(_ ev: inout KeyEvent) -> Int {
-        if opts.macroEnabled != 0 && macroMatch(&ev) {
+        if macroActive() && macroMatch(&ev) {
             return 1
         }
 

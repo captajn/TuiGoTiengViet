@@ -71,9 +71,17 @@ class HostTextTracker(private val limit: Int = 64) {
         // the cursor position. A shorter reading means the host returned
         // stale/incomplete text, not that the field became empty. Treating it
         // as authoritative would restart the engine on every key.
-        if (hostCursor >= 0 && hostBeforeCursor.length < limit &&
-            hostBeforeCursor.length != hostCursor
-        ) {
+        val complete = !(hostCursor >= 0 && hostBeforeCursor.length < limit &&
+            hostBeforeCursor.length != hostCursor)
+        if (!complete) {
+            // Asynchronous selection echoes can leave hostCursor stale while
+            // the returned text is already correct. If it still ends with our
+            // expected tail, keep the word and stay readable so the selection
+            // fallback does not reset the engine.
+            if (known && tail.isNotEmpty() && hostBeforeCursor.endsWith(tail)) {
+                readable = true
+                return false
+            }
             readable = false
             return false
         }

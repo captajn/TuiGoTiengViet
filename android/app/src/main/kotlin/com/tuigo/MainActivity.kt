@@ -167,6 +167,7 @@ class MainActivity : Activity() {
         val tabMacro = ui.column().apply {
             addView(ui.card("Gõ tắt", "Ít thao tác hơn, nhiều điều muốn nói hơn").apply {
                 addView(toggle("Bật gõ tắt", "Gõ ko rồi Space → không", Prefs.KEY_MACRO))
+                addView(toggle("Gõ tắt cả khi tắt Tiếng Việt", "Vẫn thay thế từ gõ tắt ở chế độ English", Prefs.KEY_ALWAYS_MACRO, false))
                 macroSummary = ui.text("", 13f, ui.pal.muted).apply {
                     setPadding(0, ui.dp(6), 0, ui.dp(6))
                 }

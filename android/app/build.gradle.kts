@@ -15,10 +15,16 @@ val hasReleaseKey = keystoreProps["storeFile"] != null
 val tuigoVersion = providers.gradleProperty("tuigoVersion").orElse("0.2.1")
 fun versionCodeFor(version: String): Int {
     val parts = version.split('.')
-    if (parts.size != 3) return 15
-    val major = parts[0].toIntOrNull() ?: return 15
-    val minor = parts[1].toIntOrNull() ?: return 15
-    val patch = parts[2].toIntOrNull() ?: return 15
+    require(parts.size == 3) { "tuigoVersion must be MAJOR.MINOR.PATCH: $version" }
+    val major = parts[0].toIntOrNull()
+        ?: throw IllegalArgumentException("Invalid major version in tuigoVersion: $version")
+    val minor = parts[1].toIntOrNull()
+        ?: throw IllegalArgumentException("Invalid minor version in tuigoVersion: $version")
+    val patch = parts[2].toIntOrNull()
+        ?: throw IllegalArgumentException("Invalid patch version in tuigoVersion: $version")
+    require(major in 0..99) { "Invalid major version in tuigoVersion: $version" }
+    require(minor in 0..99) { "Invalid minor version in tuigoVersion: $version" }
+    require(patch in 0..99) { "Invalid patch version in tuigoVersion: $version" }
     return major * 10000 + minor * 100 + patch
 }
 

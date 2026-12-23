@@ -19,6 +19,7 @@ object Prefs {
     const val KEY_MODERN_STYLE = "modern_style"
     const val KEY_SPELL_CHECK = "spell_check"
     const val KEY_MACRO = "macro"
+    const val KEY_ALWAYS_MACRO = "always_macro"
     const val KEY_AUTO_NONVN = "auto_nonvn_restore"
     const val KEY_DOUBLE_SPACE = "double_space_period"
     const val KEY_AUTO_CAPITALIZE = "auto_capitalize"
@@ -105,6 +106,7 @@ object Prefs {
             modernStyle = if (p.getBoolean(KEY_MODERN_STYLE, true)) 1 else 0,
             spellCheckEnabled = if (p.getBoolean(KEY_SPELL_CHECK, true)) 1 else 0,
             macroEnabled = if (p.getBoolean(KEY_MACRO, true)) 1 else 0,
+            alwaysMacro = if (p.getBoolean(KEY_ALWAYS_MACRO, false)) 1 else 0,
             autoNonVnRestore = if (p.getBoolean(KEY_AUTO_NONVN, true)) 1 else 0,
         ))
         engine.setVietKey(p.getBoolean(KEY_VIET_ON, true))
@@ -113,6 +115,8 @@ object Prefs {
     fun vietOn(ctx: Context): Boolean = get(ctx).getBoolean(KEY_VIET_ON, true)
     fun doubleSpacePeriod(ctx: Context): Boolean =
         get(ctx).getBoolean(KEY_DOUBLE_SPACE, true)
+    fun alwaysMacro(ctx: Context): Boolean =
+        get(ctx).getBoolean(KEY_ALWAYS_MACRO, false)
     fun autoCapitalize(ctx: Context): Boolean =
         get(ctx).getBoolean(KEY_AUTO_CAPITALIZE, true)
     fun numberRow(ctx: Context): Boolean =

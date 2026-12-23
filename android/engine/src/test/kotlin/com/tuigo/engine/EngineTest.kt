@@ -298,8 +298,9 @@ class EngineTest {
 
     @Test
     fun keymapRejectsNonAsciiKeyNames() {
-        val map = parseKeyMap("ă=Roof-A\n中=Tone1\na=Roof-A")
+        val map = parseKeyMap("ă=Roof-A\n中=Tone1\né=Tone0\na=Roof-A")
         assertEquals(VneRoofA, map['a'.code])
+        assertEquals(VneNormal, map[0xE9], "Latin-1 key names must be ignored")
     }
 
     @Test
