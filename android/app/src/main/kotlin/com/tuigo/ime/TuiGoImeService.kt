@@ -33,6 +33,7 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InlineSuggestion
 import android.view.inputmethod.InlineSuggestionsRequest
@@ -54,6 +55,7 @@ import com.tuigo.KeyboardThemes
 import com.tuigo.Prefs
 import com.tuigo.R
 import com.tuigo.engine.Engine
+import com.tuigo.engine.HostTextTracker
 import com.tuigo.engine.ImTelex
 import com.tuigo.engine.ImVni
 import com.tuigo.engine.ImViqr
@@ -170,9 +172,14 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
     /** Positions the cursor may legitimately report while echoing our own
      *  edits. Apps deliver onUpdateSelection asynchronously; some report an
      *  intermediate position (after deleteSurroundingText, before commitText)
-     *  instead of one update per batch. Treating those echoes as external
-     *  cursor moves would reset the engine mid-word (e.g. "owr" -> "ơr"). */
+     *  instead of one update per batch. Used only to keep expectedSel at the
+     *  final position; the engine is resynchronised from the host text. */
     private val ownSelEchoes = HashSet<Int>()
+
+    /** Tail of the host text our own edits produced. Selection callbacks are
+     *  asynchronous and can report intermediate positions, so the engine is
+     *  only reset when the real text before the cursor stops matching. */
+    private val hostText = HostTextTracker()
 
     /** Pending "double space -> ." state. */
     private var spaceAt = 0L
@@ -204,6 +211,27 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         try {
             engine.loadMacroText(MacroFiles.read(this))
         } catch (_: java.io.IOException) { }
+    }
+
+    private fun hostTextBeforeCursor(ic: InputConnection): String? = try {
+        ic.getTextBeforeCursor(hostText.windowSize, 0)?.toString()
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Verify the host text before the cursor against what our own edits
+     * produced. onUpdateSelection callbacks can arrive late or report an
+     * intermediate position inside one delete/commit batch; resetting there
+     * loses the word and later marks are committed literally ("chinhs").
+     * Only a genuine host change restarts the engine.
+     */
+    private fun syncEngineWithHost(ic: InputConnection) {
+        if (!hostText.sync(hostTextBeforeCursor(ic))) return
+        engine.resetBuf()
+        spacePending = false
+        expectedSel = if (selStart >= 0) selStart else -1
+        if (::keyboard.isInitialized) keyboard.resetManualShift()
     }
 
     private fun syncActiveSubtype() {
@@ -324,6 +352,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         suggestionScroll?.setBackgroundColor(keyboard.theme.bg)
         renderSuggestionStrip()
         engine.resetBuf()
+        hostText.reset()
         ownSelEchoes.clear()
         selStart = info?.initialSelStart ?: -1
         selEnd = info?.initialSelEnd ?: -1
@@ -370,6 +399,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         clipPanel?.dismiss()
         spacePopup?.dismiss()
         engine.resetBuf()
+        hostText.reset()
         ownSelEchoes.clear()
         expectedSel = -1
         selStart = -1
@@ -387,11 +417,8 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         selEnd = newSelEnd
         if (delSelecting) return // echo of our own setSelection — keep tracking
         if (newSelStart != newSelEnd) {
-            engine.resetBuf()
-            spacePending = false
             ownSelEchoes.clear()
             expectedSel = minOf(newSelStart, newSelEnd)
-            if (::keyboard.isInitialized) keyboard.resetManualShift()
             // Not produced by the swipe-Backspace select — drop our tracking.
             if (newSelEnd != selectAnchor || newSelStart != selectEdge) {
                 selectAnchor = -1
@@ -406,17 +433,13 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
                 // Never synced (app did not report an initial selection) —
                 // adopt the position without discarding the input buffer.
                 expectedSel = newSelStart
-            } else if (ownSelEchoes.remove(newSelStart)) {
-                // Intermediate echo of our own edit: keep expectedSel at the
-                // final position our pending edit will produce.
-                return
-            } else {
-                // cursor was moved by the app/user, not by our commits
-                engine.resetBuf()
-                spacePending = false
+            } else if (!ownSelEchoes.remove(newSelStart)) {
+                // A non-echo position may be an external caret move; the
+                // engine itself is resynchronised from the host text before
+                // the next key, because these callbacks can be stale or
+                // intermediate inside our own delete/commit batch.
                 ownSelEchoes.clear()
                 expectedSel = newSelStart
-                if (::keyboard.isInitialized) keyboard.resetManualShift()
             }
         }
         updateAutoCapitalization()
@@ -436,6 +459,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         }
         if (hasSelection) {
             engine.resetBuf()
+            hostText.reset()
             spacePending = false
             if (selStart >= 0 && selEnd >= 0) {
                 val anchor = minOf(selStart, selEnd)
@@ -453,6 +477,11 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
             return
         }
 
+        // Replacing a selection already restarted the engine; the host text
+        // before the cursor still contains that selection, so adopting it
+        // here would poison the next comparison.
+        if (!hasSelection) syncEngineWithHost(ic)
+
         if (ch == ' ' && doubleSpace && spacePending &&
             SystemClock.uptimeMillis() - spaceAt < 700
         ) {
@@ -461,6 +490,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
             ic.deleteSurroundingText(1, 0)
             ic.commitText(". ", 1)
             ic.endBatchEdit()
+            hostText.committed(1, ". ")
             if (expectedSel >= 0) {
                 expectEcho(expectedSel - 1)
                 expectedSel += 1 // -1 + 2
@@ -476,6 +506,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         if (!vietOn) {
             // engine doesn't gate vietKey inside process() — host bypasses it
             ic.commitText(ch.toString(), 1)
+            hostText.committed(0, ch.toString())
             bumpExpected(1)
             spacePending = ch == ' '
             if (spacePending) spaceAt = SystemClock.uptimeMillis()
@@ -490,6 +521,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
             applyResult(res)
         } else {
             ic.commitText(ch.toString(), 1)
+            hostText.committed(0, ch.toString())
             bumpExpected(1)
         }
         spacePending = ch == ' '
@@ -510,6 +542,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         }
         if (hasSelection) {
             engine.resetBuf()
+            hostText.reset()
             ic.commitText("", 1)
             if (selStart >= 0 && selEnd >= 0) {
                 val anchor = minOf(selStart, selEnd)
@@ -521,11 +554,13 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
             scheduleAutoCapitalizationUpdate()
             return
         }
+        syncEngineWithHost(ic)
         val res = engine.backspace()
         if (res.consumed) {
             applyResult(res)
         } else {
             ic.deleteSurroundingText(1, 0)
+            hostText.committed(1, "")
             bumpExpected(-1)
         }
         scheduleAutoCapitalizationUpdate()
@@ -537,6 +572,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
     override fun onSelectMove(dir: Int, count: Int) {
         val ic = currentInputConnection ?: return
         engine.resetBuf()
+        hostText.reset()
         spacePending = false
         if (selectAnchor < 0 || selectEdge < 0) {
             // First step: anchor = current cursor position.
@@ -582,6 +618,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         dismissCurrentClipSuggestion()
         spacePending = false
         engine.resetBuf()
+        hostText.reset()
         if (!sendDefaultEditorAction(true)) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         }
@@ -638,6 +675,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
     override fun onCursorMove(delta: Int) {
         currentInputConnection ?: return
         engine.resetBuf()
+        hostText.reset()
         spacePending = false
         sendDownUpKeyEvents(if (delta < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
     }
@@ -913,6 +951,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         dismissedClipStamp = cand.stamp
         dismissedClipText = cand.key
         engine.resetBuf()
+        hostText.reset()
         spacePending = false
         if (cand.imageUri != null) {
             val committed = try {
@@ -1222,6 +1261,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
     private fun pasteClipEntry(entry: ClipboardHistory.Entry) {
         clipPanel?.dismiss()
         engine.resetBuf()
+        hostText.reset()
         spacePending = false
         val ic = currentInputConnection ?: return
         if (entry.image != null) {
@@ -1504,6 +1544,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
         if (res.backs > 0) ic.deleteSurroundingText(res.backs, 0)
         if (res.out.isNotEmpty()) ic.commitText(String(res.out), 1)
         ic.endBatchEdit()
+        hostText.committed(res.backs, String(res.out))
         if (expectedSel >= 0) {
             expectEcho(expectedSel)
             if (res.backs > 0) expectEcho(expectedSel - res.backs)
