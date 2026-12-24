@@ -255,7 +255,7 @@ class TuiGoImeService : InputMethodService(), KeyboardView.Listener {
             try {
                 val imm = getSystemService(InputMethodManager::class.java) ?: return
                 if (imm.currentInputMethodSubtype?.hashCode() != subtype.hashCode()) {
-                    val imi = imm.inputMethodList?.firstOrNull { it.packageName == packageName } ?: return
+                    val imi = imm.inputMethodList.firstOrNull { it.packageName == packageName } ?: return
                     switchInputMethod(imi.id, subtype)
                 }
             } catch (_: Exception) { }

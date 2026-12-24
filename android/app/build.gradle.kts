@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    kotlin("android")
 }
 
 // Release signing — keystore.properties + keystore/ are gitignored; if absent,
@@ -30,12 +29,18 @@ fun versionCodeFor(version: String): Int {
 
 android {
     namespace = "com.tuigo"
-    compileSdk = 36
+    compileSdk {
+        version = release(37)
+    }
 
     defaultConfig {
         applicationId = "com.tuigo.tiengviet"
-        minSdk = 26
-        targetSdk = 36
+        minSdk {
+            version = release(26)
+        }
+        targetSdk {
+            version = release(37)
+        }
         versionCode = versionCodeFor(tuigoVersion.get())
         versionName = providers.gradleProperty("tuigoVersion").orElse("0.2.1").get()
         testInstrumentationRunner = "com.tuigo.MobileSmokeTest"
@@ -57,7 +62,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            optimization {
+                enable = true
+            }
             if (hasReleaseKey) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -70,17 +77,11 @@ android {
     }
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-    }
-}
-
 dependencies {
     implementation(project(":engine"))
     // Inline-autofill suggestion styling (chips rendered by autofill providers).
     implementation("androidx.autofill:autofill:1.3.0")
     implementation("com.google.android.flexbox:flexbox:3.0.0")
     // FileProvider for re-pasting clipboard-history images via commitContent.
-    implementation("androidx.core:core:1.13.1")
+    implementation("androidx.core:core:1.20.0")
 }

@@ -183,6 +183,15 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK platform 37
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null || true
+            "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0"
+          else
+            echo "sdkmanager not found; AGP will auto-install platform 37"
+          fi
       - name: Restore release keystore
         if: env.ANDROID_KEYSTORE_BASE64 != ''
         working-directory: android

@@ -86,7 +86,7 @@ object Prefs {
         if (!force && im == lastSyncedIm) return null
         return try {
             val imm = ctx.getSystemService(InputMethodManager::class.java) ?: return null
-            val imi = imm.inputMethodList?.firstOrNull { it.packageName == ctx.packageName } ?: return null
+            val imi = imm.inputMethodList.firstOrNull { it.packageName == ctx.packageName } ?: return null
             val subtype = subtypeForMethod(im)
             imm.setAdditionalInputMethodSubtypes(imi.id, arrayOf(subtype))
             lastSyncedIm = im

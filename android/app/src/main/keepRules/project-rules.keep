@@ -1,0 +1,8 @@
+# Project-specific R8 keep rules.
+#
+# AGP 9.3+ automatically includes proguard-android-optimize.txt when
+# optimization { enable = true } is set, so this file only contains
+# project-specific rules. The app parses JSON manually with org.json and
+# does not use reflection-based serialization or JNI, so no broad keeps
+# are required. Add rules here only for actual reflection/resource-lookup
+# needs.
