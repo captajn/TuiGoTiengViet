@@ -16,7 +16,6 @@ enum Prefs {
     static let keyModernStyle = "modern_style"
     static let keySpellCheck = "spell_check"
     static let keyMacro = "macro"
-    static let keyAlwaysMacro = "always_macro"
     static let keyAutoNonVn = "auto_nonvn_restore"
     static let keyDoubleSpace = "double_space_period"
     static let keyAutoCapitalize = "auto_capitalize"
@@ -78,10 +77,6 @@ enum Prefs {
         defaults.object(forKey: keyAutoCapitalize) as? Bool ?? true
     }
 
-    static func alwaysMacro() -> Bool {
-        defaults.object(forKey: keyAlwaysMacro) as? Bool ?? false
-    }
-
     // ---- per-app language memory ----------------------------------------------
     // iOS does not expose the host app's identity to keyboard extensions;
     // documentIdentifier is the closest stable key (one UUID per field/host).
@@ -115,7 +110,6 @@ enum Prefs {
         o.modernStyle = on(keyModernStyle)
         o.spellCheckEnabled = on(keySpellCheck)
         o.macroEnabled = on(keyMacro)
-        o.alwaysMacro = alwaysMacro() ? 1 : 0
         o.autoNonVnRestore = on(keyAutoNonVn)
         engine.setOptions(o)
         engine.setVietKey(vietOn())
