@@ -19,7 +19,14 @@ def metadata(tag=None):
     ios = re.search(r'MARKETING_VERSION:\s*"([^"]+)"', (ROOT / 'ios/project.yml').read_text()).group(1)
     if not re.fullmatch(r'\d+\.\d+\.\d+', android) or ios != '$(TUIGO_VERSION)':
         raise ValueError('Android/iOS versions must match and use major.minor.patch')
-    version = tag.removeprefix('mobile-v') if tag else '0.1.5'
+    if tag:
+        version = tag.removeprefix('mobile-v')
+    else:
+        changelog = (ROOT / 'CHANGELOG.md').read_text()
+        latest = re.search(r'/releases/tag/mobile-v(\d+\.\d+\.\d+)', changelog)
+        if not latest:
+            raise ValueError('No mobile-vX.Y.Z release found in CHANGELOG.md; pass --tag')
+        version = latest.group(1)
     if not re.fullmatch(r'\d+\.\d+\.\d+', version):
         raise ValueError(f'Mobile version must use major.minor.patch (got {version!r})')
     return dict(version=version, apk_name=f'tuigo-v{version}.apk', ipa_name=f'tuigo-v{version}.ipa', release_name=f'Tui Gõ Mobile v{version}')

@@ -154,13 +154,31 @@ class EngineTest {
     }
 
     @Test
-    fun autoCapWStaysLatin() {
+    fun autoCapWStaysVietnamese() {
+        // Auto-capitalization sends an uppercase W with Shift state. It must
+        // still be Telex ư, not a literal Latin W.
         val e = newEngine(defaultOpts)
         e.shiftPressed = true
-        e.autoCapShifted = true
         val d = DocSim()
         d.feed(e, 'W')
-        assertEquals("W", d.toString())
+        assertEquals("Ư", d.toString())
+    }
+
+    @Test
+    fun doubleWUndoesCaseInsensitively() {
+        // The second W only removes the horn; the literal letter keeps the
+        // case of the first key.
+        for ((keys, want) in arrayOf(
+            "ww" to "w",
+            "Ww" to "W",
+            "wW" to "w",
+            "WW" to "W",
+        )) {
+            val e = newEngine(defaultOpts)
+            val d = DocSim()
+            d.typeKeys(e, keys)
+            assertEquals(want, d.toString(), "double W \"$keys\"")
+        }
     }
 
     @Test
@@ -259,6 +277,30 @@ class EngineTest {
         val d = DocSim()
         d.typeKeys(e, "vn ")
         assertEquals("Viet Nam ", d.toString())
+    }
+
+    @Test
+    fun macroRespectsVietKeyOff() {
+        val e = newEngine(Options().apply { macroEnabled = 1 })
+        e.macStore.addItem("vn:Viet Nam")
+        e.setVietKey(false)
+        val d = DocSim()
+        d.typeKeys(e, "vn ")
+        assertEquals("vn ", d.toString())
+
+        val always = newEngine(Options().apply { macroEnabled = 1; alwaysMacro = 1 })
+        always.macStore.addItem("vn:Viet Nam")
+        always.setVietKey(false)
+        val d2 = DocSim()
+        d2.typeKeys(always, "vn ")
+        assertEquals("Viet Nam ", d2.toString())
+    }
+
+    @Test
+    fun keymapRejectsNonAsciiKeyNames() {
+        val map = parseKeyMap("ă=Roof-A\n中=Tone1\né=Tone0\na=Roof-A")
+        assertEquals(VneRoofA, map['a'.code])
+        assertEquals(VneNormal, map[0xE9], "Latin-1 key names must be ignored")
     }
 
     @Test

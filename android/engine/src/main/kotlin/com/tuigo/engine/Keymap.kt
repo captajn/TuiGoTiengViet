@@ -57,6 +57,8 @@ internal fun parseKeyMap(text: String): IntArray {
         if (name.length != 1) continue
         val action = ukEvLabels[value] ?: continue
         val c = name[0].code
+        // Keymap files are ASCII: reject Latin-1 and non-ASCII names too.
+        if (c !in 0..127) continue
         if (c in assigned) continue // already assigned, don't accept this map
         keyMap[c] = action
         assigned.add(c)

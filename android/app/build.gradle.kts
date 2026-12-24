@@ -12,6 +12,21 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 val hasReleaseKey = keystoreProps["storeFile"] != null
+val tuigoVersion = providers.gradleProperty("tuigoVersion").orElse("0.2.1")
+fun versionCodeFor(version: String): Int {
+    val parts = version.split('.')
+    require(parts.size == 3) { "tuigoVersion must be MAJOR.MINOR.PATCH: $version" }
+    val major = parts[0].toIntOrNull()
+        ?: throw IllegalArgumentException("Invalid major version in tuigoVersion: $version")
+    val minor = parts[1].toIntOrNull()
+        ?: throw IllegalArgumentException("Invalid minor version in tuigoVersion: $version")
+    val patch = parts[2].toIntOrNull()
+        ?: throw IllegalArgumentException("Invalid patch version in tuigoVersion: $version")
+    require(major in 0..99) { "Invalid major version in tuigoVersion: $version" }
+    require(minor in 0..99) { "Invalid minor version in tuigoVersion: $version" }
+    require(patch in 0..99) { "Invalid patch version in tuigoVersion: $version" }
+    return major * 10000 + minor * 100 + patch
+}
 
 android {
     namespace = "com.tuigo"
@@ -21,8 +36,8 @@ android {
         applicationId = "com.tuigo.tiengviet"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = providers.gradleProperty("tuigoVersion").orElse("0.1.5").get()
+        versionCode = versionCodeFor(tuigoVersion.get())
+        versionName = providers.gradleProperty("tuigoVersion").orElse("0.2.1").get()
         testInstrumentationRunner = "com.tuigo.MobileSmokeTest"
     }
 

@@ -87,7 +87,6 @@ class Engine {
     // keyboard state (replaces m_keyCheckFunc)
     var shiftPressed = false
     var capsLockOn = false
-    var autoCapShifted = false
 
     private val out = ArrayList<Char>(MaxUkEngine)
 
@@ -123,6 +122,11 @@ class Engine {
     }
 
     fun resetBuf() = reset()
+
+    /** Macros expand in Vietnamese mode, or in English mode only when the
+     *  host explicitly enables AlwaysMacro. */
+    private fun macroActive(): Boolean =
+        opts.macroEnabled != 0 && (vietKey || opts.alwaysMacro != 0)
 
     fun pass(keyCode: Int) {
         val ev = input.keyCodeToEvent(keyCode)
@@ -761,7 +765,8 @@ class Engine {
             if (entry.caps != 0) {
                 prevSym -= 1
             }
-            if (prevSym == ev.vnSym) {
+            if (vnToLower(prevSym) == vnToLower(ev.vnSym)) {
+                val restoreKeyCode = entry.keyCode
                 if (entry.form != VnwC) {
                     val vEnd = current - entry.vOffset
                     val vs = buffer[vEnd].vseq()
@@ -789,6 +794,7 @@ class Engine {
                     current--
                 }
                 undo = true
+                ev.keyCode = restoreKeyCode
             }
         }
 
@@ -806,11 +812,6 @@ class Engine {
 
     // ----------------------------------------------------------
     private fun processTelexW(ev: KeyEvent): Int {
-        if (autoCapShifted && shiftPressed && isUpper(ev.keyCode and 0xFF) && atWordBeginning()) {
-            autoCapShifted = false
-            ev.evType = VneNormal
-            return processAppend(ev)
-        }
         if (!vietKey) {
             return processAppend(ev)
         }
@@ -860,7 +861,7 @@ class Engine {
         when (ev.chType) {
             UkcReset -> {
                 if (ev.keyCode == EnterChar) {
-                    if (opts.macroEnabled != 0 && macroMatch(ev)) {
+                    if (macroActive() && macroMatch(ev)) {
                         return 1
                     }
                 }
@@ -1320,8 +1321,6 @@ class Engine {
                 keyStrokes[keyCurrent].converted = ret != 0 && !keyRestored
             }
         }
-        autoCapShifted = false
-
         val res = Result()
         res.keyOut = outType == OutKey
         if (ret == 0) {
@@ -1600,7 +1599,7 @@ class Engine {
 
     // --------------------------------------------------
     private fun processWordEnd(ev: KeyEvent): Int {
-        if (opts.macroEnabled != 0 && macroMatch(ev)) {
+        if (macroActive() && macroMatch(ev)) {
             return 1
         }
 

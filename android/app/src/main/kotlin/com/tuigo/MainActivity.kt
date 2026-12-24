@@ -17,6 +17,8 @@ class MainActivity : Activity() {
     private lateinit var step2Btn: View
     private lateinit var macroSummary: TextView
     private var selectedTab = 0
+    private var methodGroup: RadioGroup? = null
+    private var methodRadioIds: Map<Int, Int> = emptyMap()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +76,8 @@ class MainActivity : Activity() {
                     hints[radio.id] = hint
                     group.addView(radio)
                 }
+                methodGroup = group
+                methodRadioIds = ids
                 val hintText = ui.text("", 12.5f, ui.pal.muted).apply {
                     setPadding(ui.dp(2), ui.dp(10), ui.dp(2), ui.dp(4))
                 }
@@ -163,6 +167,7 @@ class MainActivity : Activity() {
         val tabMacro = ui.column().apply {
             addView(ui.card("Gõ tắt", "Ít thao tác hơn, nhiều điều muốn nói hơn").apply {
                 addView(toggle("Bật gõ tắt", "Gõ ko rồi Space → không", Prefs.KEY_MACRO))
+                addView(toggle("Gõ tắt cả khi tắt Tiếng Việt", "Vẫn thay thế từ gõ tắt ở chế độ English", Prefs.KEY_ALWAYS_MACRO, false))
                 macroSummary = ui.text("", 13f, ui.pal.muted).apply {
                     setPadding(0, ui.dp(6), 0, ui.dp(6))
                 }
@@ -195,6 +200,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        val current = Prefs.inputMethod(this)
+        methodRadioIds.entries.firstOrNull { it.value == current }?.let { (id, _) ->
+            methodGroup?.let { group ->
+                if (group.checkedRadioButtonId != id) group.check(id)
+            }
+        }
         updateStatus()
         updateMacroSummary()
     }
@@ -209,9 +220,11 @@ class MainActivity : Activity() {
         val lines = try {
             MacroFiles.read(this).lineSequence().map { it.trim() }.filter { it.isNotEmpty() && ':' in it }.toList()
         } catch (_: Exception) {
-            emptyList()
+            null
         }
-        macroSummary.text = if (lines.isEmpty()) {
+        macroSummary.text = if (lines == null) {
+            "Không đọc được từ gõ tắt · Hãy mở Quản lý từ gõ tắt để kiểm tra."
+        } else if (lines.isEmpty()) {
             "Chưa có từ gõ tắt nào được lưu · Ví dụ: ko:không, vn:Việt Nam"
         } else {
             val preview = lines.take(3).joinToString(" · ") { it.replace(":", " → ") }
@@ -347,7 +360,10 @@ class MainActivity : Activity() {
             layoutParams = ui.fullWidthLp(topMarginDp = 8)
             val label = ui.text("", 14f)
             val seek = SeekBar(this@MainActivity).apply {
-                this.max = max - min; progress = p.getInt(key, default).coerceIn(min, max) - min
+                this.max = max - min
+                val initial = if (key == Prefs.KEY_HOLD_DEL_SENS) Prefs.holdDelSensTenths(this@MainActivity)
+                    else p.getInt(key, default)
+                progress = initial.coerceIn(min, max) - min
                 progressTintList = ColorStateList.valueOf(ui.pal.accent)
                 progressBackgroundTintList = ColorStateList.valueOf(ui.pal.border)
                 thumbTintList = ColorStateList.valueOf(ui.pal.accent)
@@ -358,7 +374,13 @@ class MainActivity : Activity() {
             seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, value: Int, user: Boolean) {
                     label.text = "$title · ${fmt(value + min)} $unit"; seek.contentDescription = label.text
-                    if (user) p.edit().putInt(key, value + min).apply()
+                    if (user) {
+                        if (key == Prefs.KEY_HOLD_DEL_SENS) {
+                            Prefs.setHoldDelSensTenths(this@MainActivity, value + min)
+                        } else {
+                            p.edit().putInt(key, value + min).apply()
+                        }
+                    }
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}

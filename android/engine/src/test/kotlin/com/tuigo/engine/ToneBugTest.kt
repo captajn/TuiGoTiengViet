@@ -22,4 +22,5 @@ class ToneBugTest {
     @Test fun uowr() = assertEquals("ưở ", type("uowr "))
     @Test fun orw() = assertEquals("ở ", type("orw "))
     @Test fun vor() = assertEquals("vỏ ", type("vor "))
+    @Test fun chinhs() = assertEquals("chính ", type("chinhs "))
 }
